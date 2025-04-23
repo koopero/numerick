@@ -1,3 +1,5 @@
+import { stringToNumber, numberToString, checkConfig } from "../src/index"
+
 describe("config.infinityString", () => {
   const infinityString = "reallyReallyBig"
   const negative = "-" + infinityString
