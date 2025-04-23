@@ -1,0 +1,13 @@
+
+service: anthropic
+model: claude-3-7-sonnet-20250219
+task: Read all source code and provide a summary of the project.
+constraints:
+read:
+  - src/*.ts
+write:
+  - path: workflow/000-ingest-report.md
+    description: Report on the project.
+  - path: workflow/000-ingest-suggestions.md
+    description: Suggestions for potential improvements to the code.
+
