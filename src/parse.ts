@@ -4,7 +4,7 @@ import { isArray, pow, charsetStandard, applyCharset, regexEscape } from "./math
 import { MatchCharacter, MatchUnit } from "./types"
 import { ScaleParse } from "./metric"
 
-import { isObject, isRegex, isString } from "./math"
+import { isRegex, isString } from "./math"
 
 function matchReplaceCharacters( str:string, match:MatchCharacter, replace = "" ) {
   if ( isArray(match) ) {
@@ -54,16 +54,16 @@ function unitConfigToRegex( unitConfig: MatchUnit ) {
 export function parseNumberRegex(config: NumerickConfig = {}) {
   const {
     radix = Config.radix,
-    radixPrefix = Config.radixPrefix,
+    // radixPrefix = Config.radixPrefix,
     pointString: point = Config.pointString,
     separators = Config.separators,
     scientific = true,
     scientificString = Config.scientificString,
     charset = charsetStandard,
-    infinityString = Config.infinityString,
-    padString = Config.padString,
+    // infinityString = Config.infinityString,
+    // padString = Config.padString,
     unit = Config.unit,
-    metric = Config.metric,
+    // metric = Config.metric,
     metricScale = ScaleParse,
     pointUnit = Config.pointUnit,
   } = config
@@ -72,8 +72,8 @@ export function parseNumberRegex(config: NumerickConfig = {}) {
 
 
 
-  const startPadding = `[\\s${regexEscape(padString)}]*`
-  const sign = "[\\-\\+]?"
+  // const startPadding = `[\\s${regexEscape(padString)}]*`
+  // const sign = "[\\-\\+]?"
   const digitOptions = []
   function pushDigitOptions( charset: MatchCharacter ) {
     if ( isArray(charset) ) {
@@ -137,7 +137,7 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
 
   let _metric = ""
   let unit = ""
-  let remainder = ""
+  // const remainder = ""
   let prefix = ""
 
   const paddingReg = new RegExp(`^[\\s*(${regexEscape(padString)})]+`)
@@ -167,7 +167,8 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
   str = str.replace(paddingReg, "")
 
   let sign = 1
-  while ( 1 ) {
+  // eslint-disable-next-line no-constant-condition
+  while ( true ) {
     if ( negative && str.startsWith(negative) ) {
       sign = -sign
       str = str.substring(negative.length)
@@ -210,7 +211,9 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
   }
 
   if ( match ) {
-    let [, parsedWhole = "", , parsedPoint = "", parsedFractional = ""  , parsedExponent = "", parsedUnit = ""] = match || []
+    const [, parsedWhole = "", , parsedPointOrig = "", parsedFractional = ""  , parsedExponentOrig = "", parsedUnit = ""] = match || []
+    let parsedPoint = parsedPointOrig
+    let parsedExponent = parsedExponentOrig
     let mult = 1
 
     if ( parsedPoint && parsedPoint != "." ) {
@@ -259,7 +262,7 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
 
 
 
-export function parseValue( value: any, config: NumerickConfig = {} ) : ParseResult {
+export function parseValue( value: unknown, config: NumerickConfig = {} ) : ParseResult {
 
   let result : ParseResult = {
     prefix: "",

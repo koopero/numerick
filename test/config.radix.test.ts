@@ -1,5 +1,4 @@
 import { stringToNumber, numberToString, checkConfig, parseValue } from "../src"
-import { exp } from "../src/math"
 describe("config.radix", () => {
   describe("stringToNumber", () => {
     test("will work", () => {

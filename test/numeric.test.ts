@@ -6,17 +6,10 @@ import {
   numberToString,
   numberToNumber,
   normToNumber,
-  checkConfig,
   parseValue,
-  Metric,
 } from "../src/index"
 
-const { 
-  ScaleParse,
-} = Metric
-
 import { testConversions } from "./testutil"
-import { parseNumberRegex } from "../src/parse"
 
 describe("config round-trip", () => {
   testConversions("min & max", { min: 0, max: 200 })

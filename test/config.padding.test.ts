@@ -1,4 +1,4 @@
-import { Metric, stringToNorm, stringToNumber, numberToString, parseValue, checkConfig } from "../src"
+import { stringToNumber, numberToString } from "../src"
 
 describe("config.padString", () => {
   const config = {

@@ -19,7 +19,7 @@ export const {
 export const minmax = (val: number, lo: number, hi: number) =>
   min(hi, max(val, lo))
 export const saturate = (val: number) => (!val ? 0 : minmax(val, 0, 1))
-export const isNumber = (val) => "number" == typeof val
+export const isNumber = (val: unknown) => "number" == typeof val
 
 export const distance = (a: number[], b: number[]) => {
   const len = min(a.length, b.length)
@@ -31,13 +31,13 @@ export const distance = (a: number[], b: number[]) => {
   return sqrt(accum)
 }
 
-export const fract = (num) => num - floor(num)
-export const fractDeg = (num) => fract(num / 360) * 360
-export const isRealNumber = (num) => "number" == typeof num && !isNaN(num)
-export const sinDeg = (a) => sin((a / 180) * PI)
-export const cosDeg = (a) => cos((a / 180) * PI)
+export const fract = (num: number) => num - floor(num)
+export const fractDeg = (num: number) => fract(num / 360) * 360
+export const isRealNumber = (num: unknown) => "number" == typeof num && !isNaN(num as number)
+export const sinDeg = (a: number) => sin((a / 180) * PI)
+export const cosDeg = (a: number) => cos((a / 180) * PI)
 
-export const isArray = (value) => Array.isArray(value)
+export const isArray = (value: unknown) => Array.isArray(value)
 export function isNegativeZero(value: number) {
   return value === 0 && 1 / value === -Infinity
 }
@@ -69,14 +69,14 @@ export function splitFractional(str: string) {
 
 export const charsetStandard = "0123456789abcdefghijklmnopqrstuvwxyz"
 
-export function isString( value: any ) {
+export function isString( value: unknown ) {
   return typeof value === "string"
 }
 
-export function isRegex( value: any ) {
+export function isRegex( value: unknown ) {
   return value instanceof RegExp  
 }
 
-export function isObject( value: any ) {
+export function isObject( value: unknown ) {
   return typeof value === "object"
 }

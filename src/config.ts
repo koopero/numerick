@@ -9,7 +9,7 @@ export const radixPrefixEnable = {
   "0O": 8,
 }
 
-export const pointUnitEnable = /[a-zA-Z\.]/
+export const pointUnitEnable = /[a-zA-Z.]/
 
 export const Config: NumerickConfig = {
   radix: 10,
@@ -58,13 +58,15 @@ const percentDefaults = {
 }
 
 
-export function argToConfig(arg: any, defaults?:object ) {
+export function argToConfig(arg: unknown, defaults?:object ) {
   if ( "object" !== typeof arg && !defaults ) return arg
   defaults = defaults || {}
-  if ( "object" !== typeof arg ) return { ...defaults, ...arg}
-  if ( arg === true ) return {}
-  if ( arg === "%" ) return { ...defaults, ...percentDefaults }
-  if (typeof arg == "number") return { ...defaults, precision: arg }
-  if (typeof arg == "string") return { ...defaults, unit: arg }
+  if ( "object" !== typeof arg ) {
+    if ( arg === true ) return {}
+    if ( arg === "%" ) return { ...defaults, ...percentDefaults }
+    if (typeof arg == "number") return { ...defaults, precision: arg }
+    if (typeof arg == "string") return { ...defaults, unit: arg }
+    return defaults
+  }
   return arg || defaults
 }

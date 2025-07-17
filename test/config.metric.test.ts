@@ -1,5 +1,4 @@
-import { Metric, stringToNorm, stringToNumber, numberToString, parseValue, checkConfig } from "../src"
-import { parseNumberRegex } from "../src/parse"
+import { Metric, stringToNumber, numberToString, parseValue, checkConfig } from "../src"
 const { ScaleBinary, ScaleBinaryParse, ScaleBinaryShort, ScaleParse } = Metric
 
 describe("config.metric", () => {
