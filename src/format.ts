@@ -2,6 +2,7 @@ import { MatchUnit, NumerickConfig } from "./types"
 import { Config } from "./config"
 import { ScaleFormat } from "./metric"
 import { isNegativeZero, log10, floor, pow, splitFractional, applyCharset, charsetStandard, isObject } from "./math"
+import { quantizeToFraction, formatFraction } from "./fraction"
 
 function unitConfigToString(unitConfig: MatchUnit) {
   if (unitConfig === undefined) return ""
@@ -46,6 +47,7 @@ export function numberFormat(num: number, config: NumerickConfig = {}) {
     zeroString = Config.zeroString,
     pointUnit = Config.pointUnit,
     charset,
+    fractions = Config.fractions,
   } = config
 
   let { unit = Config.unit } = config
@@ -57,12 +59,46 @@ export function numberFormat(num: number, config: NumerickConfig = {}) {
   let resultWhole = ""
   let resultPoint = ""
   let resultFract = ""
+  let resultFraction = ""
   let resultMultiplier = ""
   let resultExponent = ""
 
   const sign = num < 0 || (signZero && isNegativeZero(num)) ? -1 : 1
   resultSign =
     sign < 0 || (signZero && isNegativeZero(num * sign)) ? negative : positive
+
+  // Try fraction formatting if enabled (works with any radix for delicious numerical mischief)
+  if (fractions && !isNaN(num) && isFinite(num)) {
+    const fractionResult = quantizeToFraction(num, config)
+    if (fractionResult) {
+      // For non-decimal radix, skip fraction formatting for whole numbers to allow radix formatting
+      const isWholeNumber = fractionResult.numerator === 0 || fractionResult.denominator === 1
+      if (radix !== 10 && isWholeNumber) {
+        // Let whole numbers be formatted in the target radix instead of as fractions
+      } else {
+        resultFraction = formatFraction(fractionResult, config)
+        // Clear other format results since we're using fraction
+        resultWhole = ""
+        resultPoint = ""
+        resultFract = ""
+        resultMultiplier = ""
+        resultExponent = ""
+        
+        return [
+          resultPrefix,
+          resultSign,
+          resultNaN,
+          resultWhole,
+          resultPoint,
+          resultFract,
+          resultFraction,
+          resultMultiplier,
+          resultExponent,
+          unit,
+        ]
+      }
+    }
+  }
 
   if (isNaN(num)) {
     resultNaN = nanString
@@ -73,6 +109,7 @@ export function numberFormat(num: number, config: NumerickConfig = {}) {
       resultWhole,
       resultPoint,
       resultFract,
+      resultFraction,
       resultMultiplier,
       resultExponent,
       unit,
@@ -213,6 +250,7 @@ export function numberFormat(num: number, config: NumerickConfig = {}) {
     resultWhole,
     resultPoint,
     resultFract,
+    resultFraction,
     resultMultiplier,
     resultExponent,
     unit,

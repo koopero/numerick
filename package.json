@@ -12,7 +12,11 @@
     "prettier": "prettier -w src test",
     "lint": "eslint src test",
     "clean": "rm -rf dist .parcel-cache",
-    "build": "parcel build"
+    "build": "parcel build",
+    "demo": "cd demo && npm install && npm run dev",
+    "demo:build": "npm run build && cd demo && npm install && npm run build",
+    "demo:preview": "cd demo && npm run preview",
+    "demo:deploy": "npm run demo:build && gh-pages -d demo/dist"
   },
   "author": "Samm Zuest Cooper <koopero@gmail.com>",
   "license": "ISC",

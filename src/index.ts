@@ -1,5 +1,5 @@
-import { NumerickConfig } from "./types"
-export type { NumerickConfig }
+import { NumerickConfig, FractionResult } from "./types"
+export type { NumerickConfig, FractionResult }
 import { Config } from "./config"
 import * as Metric from "./metric"
 

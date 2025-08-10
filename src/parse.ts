@@ -3,6 +3,7 @@ import { Config, pointUnitEnable } from "./config"
 import { isArray, pow, charsetStandard, applyCharset, regexEscape } from "./math"
 import { MatchCharacter, MatchUnit } from "./types"
 import { ScaleParse } from "./metric"
+import { parseFraction, fractionToNumber } from "./fraction"
 
 import { isRegex, isString } from "./math"
 
@@ -66,6 +67,8 @@ export function parseNumberRegex(config: NumerickConfig = {}) {
     // metric = Config.metric,
     metricScale = ScaleParse,
     pointUnit = Config.pointUnit,
+    fractions = Config.fractions,
+    fractionSeparator = Config.fractionSeparator,
   } = config
 
 
@@ -107,7 +110,16 @@ export function parseNumberRegex(config: NumerickConfig = {}) {
 
   const metricReg = `(?:${Object.keys(metricScale).join("|")})`
   const unitReg = unitConfigToRegex(unit)
-  const source = `^(${digit}+)((${pointReg})(${digit}*)?)?${scientificReg}\\s*(${metricReg}${unitReg}|${unitReg})?`
+  
+  // Add negative lookahead to prevent matching numbers followed by fraction separator and digits
+  // when fractions are disabled (but allow numerical mischief when enabled!)
+  let negativeLookahead = ""
+  if (!fractions && radix === 10) {
+    const escapedFractionSeparator = fractionSeparator.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    negativeLookahead = `(?!\\s*${escapedFractionSeparator}\\s*[0-9])`
+  }
+  
+  const source = `^(${digit}+)((${pointReg})(${digit}*)?)?${scientificReg}${negativeLookahead}\\s*(${metricReg}${unitReg}|${unitReg})?`
 
   return new RegExp(source)
 }
@@ -126,7 +138,7 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
     infinityString = Config.infinityString,
     charset,
     prefix:prefixConfig = Config.prefix,
-  
+    fractions = Config.fractions,
     padString = Config.padString,
   } = config
 
@@ -195,19 +207,61 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
     }
   }
 
-
-
-
-  const regex = parseNumberRegex(config)
-
   let match = null
   let value = NaN
 
-  if ( str.startsWith(infinityString) ) {
-    str = str.substring(infinityString.length)
-    value = Infinity
-  } else {
-    match = regex.exec(str)
+  // Try fraction parsing first if enabled (works with any radix for delicious numerical mischief)
+  if (fractions) {
+    const fractionResult = parseFraction(str, config)
+    if (fractionResult) {
+      const fractionValue = fractionToNumber(fractionResult)
+      if (!isNaN(fractionValue)) {
+        // For advanced fraction parsing, we need to reconstruct what was consumed
+        // This is a bit tricky since we need to handle mixed fractions and radix prefixes
+        const { fractionSeparator = Config.fractionSeparator, fractionMixed = Config.fractionMixed } = config
+        const separator = fractionSeparator.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        
+        // Try to find fraction patterns that work with radix prefixes
+        let fractionMatch = null
+        
+        if (fractionMixed) {
+          // Look for mixed fractions like "0xF 1/0b11" or "1 1/2"
+          const mixedRegex = new RegExp(`^\\s*(.+?)\\s+(.+?)\\s*${separator}\\s*(.+?)\\s*(?=\\s|$)`)
+          fractionMatch = str.match(mixedRegex)
+        }
+        
+        if (!fractionMatch) {
+          // Look for simple fractions like "0xF/0b11" or "1/2"
+          const simpleRegex = new RegExp(`^\\s*(.+?)\\s*${separator}\\s*(.+?)\\s*(?=\\s|$)`)
+          fractionMatch = str.match(simpleRegex)
+        }
+        
+        if (fractionMatch) {
+          str = str.substring(fractionMatch[0].length)
+          value = fractionValue
+          
+          // Continue parsing the remaining string for units
+          str = str.trim()
+          if (str) {
+            const unitMatch = str.match(/^([a-zA-Z][a-zA-Z0-9°]*)/)
+            if (unitMatch) {
+              unit = unitMatch[1]
+              str = str.substring(unitMatch[0].length)
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (isNaN(value)) {
+    if ( str.startsWith(infinityString) ) {
+      str = str.substring(infinityString.length)
+      value = Infinity
+    } else {
+      const regex = parseNumberRegex(config)
+      match = regex.exec(str)
+    }
   }
 
   if ( match ) {

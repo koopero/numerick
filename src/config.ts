@@ -50,6 +50,12 @@ export const Config: NumerickConfig = {
   precision: 1,
   precisionMax: 5,
   bias: 0.5,
+  fractions: false,
+  fractionDenominators: [2, 3, 4, 5, 8, 16, 32, 64],
+  fractionTolerance: 0.01,
+  fractionMixed: true,
+  fractionImproper: false,
+  fractionSeparator: "/",
 }
 
 const percentDefaults = {

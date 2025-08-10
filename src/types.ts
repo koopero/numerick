@@ -56,6 +56,19 @@ export interface NumerickConfig {
   separateDigits?: number | number[]
 
   charset?: string | string[]
+
+  fractions?: boolean
+  fractionDenominators?: number[]
+  fractionTolerance?: number
+  fractionMixed?: boolean
+  fractionImproper?: boolean
+  fractionSeparator?: string
+}
+
+export interface FractionResult {
+  whole: number
+  numerator: number
+  denominator: number
 }
 
 export interface ParseResult {

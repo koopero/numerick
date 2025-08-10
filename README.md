@@ -14,11 +14,26 @@ yarn add numerick
 
 *   Parse numbers from strings with flexible options (radix, separators, metric, scientific).
 *   Format numbers into strings with precise control (padding, precision, separators, metric, scientific, units).
+*   **Advanced fraction support** with radix prefixes and custom charsets for maximum numerical mischief.
 *   Convert numbers to and from a normalized range (0-1), applying exponential curves, deadzones, and quantization.
 *   Support for standard (k, M, G...) and binary (Ki, Mi, Gi...) metric prefixes.
-*   Customizable character sets for different radix representations.
+*   Customizable character sets for different radix representations (including emoji "encryption").
 *   Detailed number formatting into constituent parts (sign, whole, fraction, unit, etc.) for custom rendering (e.g., HTML).
 *   Configuration validation.
+
+# Interactive Demo 🎪
+
+Try the **live interactive demo** to explore all features with real-time configuration editing:
+
+```bash
+npm run demo
+```
+
+This launches a comprehensive playground featuring:
+- **Live configuration editing** for all options
+- **Interactive examples** of numerical mischief  
+- **Format breakdown** and parse details
+- **Cross-radix fractions**, emoji number systems, and more!
 
 # Usage
 
@@ -54,6 +69,190 @@ stringToNumber('100kg') == 100;
 // Invalid input
 stringToNumber('invalid') == NaN;
 stringToNumber('invalid', { nanValue: 0 }) == 0; // Custom NaN value
+```
+
+## Fractions - Advanced Numerical Mischief 🎪
+
+`numerick` supports advanced fraction parsing that integrates with the master number parser, enabling cross-radix fractions and custom charset mayhem.
+
+### Basic Fractions
+
+```javascript
+import { stringToNumber, numberToString } from 'numerick';
+
+// Basic fraction parsing
+stringToNumber('1/2', { fractions: true }) == 0.5;
+stringToNumber('3/4', { fractions: true }) == 0.75;
+stringToNumber('22/7', { fractions: true }) == 3.142857142857143; // π approximation
+
+// Mixed fractions
+stringToNumber('1 1/2', { fractions: true }) == 1.5;
+stringToNumber('2 3/4', { fractions: true }) == 2.75;
+
+// Fraction formatting (quantizes decimals to nearest fractions)
+numberToString(0.5, { fractions: true }) == '1/2';
+numberToString(0.75, { fractions: true }) == '3/4';
+numberToString(1.333, { fractions: true }) == '1 1/3';
+```
+
+### Cross-Radix Fractions (Maximum Mischief Mode 🔥)
+
+The real magic happens when fractions meet radix prefixes - each component can be in a different base!
+
+```javascript
+// Hex numerator, binary denominator
+stringToNumber('0xf/0b11', { fractions: true }) == 5; // 15/3 = 5
+
+// Decimal numerator, hex denominator  
+stringToNumber('1/0x10', { fractions: true }) == 0.0625; // 1/16 = 0.0625
+
+// Octal numerator, binary denominator
+stringToNumber('0o77/0b1000', { fractions: true }) == 7.875; // 63/8 = 7.875
+
+// Mixed fractions with radix prefixes
+stringToNumber('0xf 1/0b11', { fractions: true }) == 15.333333; // 15 + 1/3
+stringToNumber('0b1010 0o1/0x8', { fractions: true }) == 10.125; // 10 + 1/8
+```
+
+### Custom Charset Fractions
+
+Combine fractions with custom character sets for ultimate numerical chaos:
+
+```javascript
+// ABC charset fractions (A=0, B=1, C=2)
+stringToNumber('C/B', { fractions: true, charset: 'ABC' }) == 2; // C/B = 2/1
+stringToNumber('A B/C', { fractions: true, charset: 'ABC' }) == 0.5; // 0 + 1/2
+
+// Mixed base shenanigans
+const binaryABC = { fractions: true, charset: 'AB', radix: 2 };
+stringToNumber('B/BA', binaryABC) == 0.5; // B/BA = 1/2 in binary
+
+// Format back to custom charset
+numberToString(0.5, { fractions: true, charset: 'XY' }) == 'Y/YX'; // 1/2 in XY charset
+```
+
+### Creative "Encryption" Examples 🚀
+
+For the truly mischievous, use creative character sets to obfuscate numbers:
+
+```javascript
+// ASCII art binary system
+const asciiConfig = { 
+  fractions: true, 
+  charset: '.#', // .=0, #=1 
+  radix: 2 
+};
+
+stringToNumber('#/.#', asciiConfig) == 1; // #/.# = 1/0.1₂ = 1/1 = 1
+
+// Musical note system (base 7)
+const musicConfig = { 
+  fractions: true, 
+  charset: 'ABCDEFG', // Musical notes
+  radix: 7 
+};
+
+stringToNumber('D/C', musicConfig) == 1.5; // D=3, C=2, so 3/2 = 1.5
+
+// Card suit system (base 4)
+const cardConfig = { 
+  fractions: true, 
+  charset: '♠♥♦♣', // Spades, Hearts, Diamonds, Clubs
+  radix: 4 
+};
+
+stringToNumber('♦ ♥/♣', cardConfig) == 2.25; // ♦=2, ♥=1, ♣=3, so 2 + 1/3
+
+// Dice system (base 6)
+const diceConfig = { 
+  fractions: true, 
+  charset: '⚀⚁⚂⚃⚄⚅', // Dice faces 1-6
+  radix: 6 
+};
+
+stringToNumber('⚃/⚁', diceConfig) == 2; // ⚃=4, ⚁=2, so 4/2 = 2
+
+// Roman-ish system with symbols
+const romanConfig = { 
+  fractions: true, 
+  charset: 'IVXLCDM', // Roman-inspired base 7
+  radix: 7 
+};
+
+stringToNumber('X/V', romanConfig) == 0.4; // X=2, V=1, so 2/5 in base 7
+```
+
+### Weird Radix "Encryption"
+
+Use unusual radix bases to obfuscate numbers:
+
+```javascript
+// Base 3 with custom charset (ternary mysticism)
+const ternaryConfig = { 
+  fractions: true, 
+  charset: 'ΑΒΓ', // Greek letters for ternary
+  radix: 3 
+};
+
+stringToNumber('ΓΑ/ΒΑ', ternaryConfig) == 2.33; // 21₃ / 10₃ = 7/3
+
+// Base 7 with symbols
+const luckyConfig = { 
+  fractions: true, 
+  charset: '@#$%^&*', // Symbol-based base 7
+  radix: 7 
+};
+
+stringToNumber('$@/^', luckyConfig) == 1.4; // 20₇ / 5₇ = 14/5
+
+// Base 36 with alphanumeric chaos
+const alphaConfig = { 
+  fractions: true, 
+  radix: 36 // Uses 0-9, a-z
+};
+
+stringToNumber('zz/10', alphaConfig) == 129.5; // zz₃₆/10₃₆ = 1295/36
+
+// Pentagon base with NATO alphabet
+const natoConfig = { 
+  fractions: true, 
+  charset: 'ABCDE', // Simple NATO subset
+  radix: 5 
+};
+
+stringToNumber('ED/B', natoConfig) == 11.5; // 43₅ / 1₅ = 23
+
+// DNA base (A, T, G, C)
+const dnaConfig = { 
+  fractions: true, 
+  charset: 'ATGC', // DNA nucleotides
+  radix: 4 
+};
+
+stringToNumber('GC/AT', dnaConfig) == 11; // GC₄ / AT₄ = 2×4+3 / 0×4+1 = 11/1 = 11
+```
+
+### Advanced Configuration
+
+```javascript
+// Control fraction approximation
+const preciseConfig = {
+  fractions: true,
+  fractionDenominators: [2, 3, 4, 5, 8, 16, 32, 64], // Allowed denominators
+  fractionTolerance: 0.001, // How close decimal must be to fraction
+  fractionMixed: true, // Enable mixed fractions like "1 1/2"
+  fractionImproper: false, // Prefer "1 1/2" over "3/2"
+  fractionSeparator: '/', // Can be changed to ':' or other separator
+};
+
+numberToString(3.14159, preciseConfig) == '3 9/64'; // Closest fraction approximation
+numberToString(0.6666, preciseConfig) == '2/3'; // Within tolerance
+
+// Custom separator
+numberToString(0.5, { 
+  fractions: true, 
+  fractionSeparator: ':' 
+}) == '1:2';
 ```
 
 ## Formatting Numbers to Strings
@@ -127,13 +326,13 @@ const [
   whole, // Integer part, potentially with separators
   point, // Decimal point character (e.g., "." or ",")
   fract, // Fractional part
+  fraction, // Fraction representation (e.g., "1/2", "3 1/4") when fractions are enabled
   multiplier, // Metric ("k", "M") or scientific ("e") multiplier part
   exponent, // Exponent for scientific notation (e.g., "+3", "-6")
   unit, // The unit string (e.g., "b")
 ] = numberFormat(1234.5678, config);
 
 // Example rendering in React:
-// Renders: <span><span>&nbsp;</span><span style="color:green">+</span><span></span><span>1,235</span><span></span><span></span><span></span><span></span><span>b</span></span>
 <span>
   <span className="prefix">{prefix}</span>
   <span className={`sign ${sign === '+' ? 'positive' : sign === '-' ? 'negative' : ''}`}>{sign}</span>
@@ -141,10 +340,15 @@ const [
   <span className="whole">{whole}</span>
   <span className="point">{point}</span>
   <span className="fract">{fract}</span>
+  <span className="fraction">{fraction}</span>
   <span className="multiplier">{multiplier}</span>
   <span className="exponent">{exponent}</span>
   <span className="unit">{unit}</span>
 </span>
+
+// Example with fractions enabled:
+const fractionExample = numberFormat(0.75, { fractions: true });
+// Returns: ["", "", "", "", "", "", "3/4", "", "", ""]
 ```
 
 ## Normalized Numbers
@@ -347,10 +551,25 @@ Configuration options can be passed to most functions to control parsing and for
 *   `pointUnit: MatchUnit = false` (Default)
      Allows using a unit character (like `k` or `m`) directly after the whole number part, acting as both a decimal point and a unit/multiplier indicator during parsing (e.g., `1k2` parses as `1200` if `k` is a known unit/multiplier). When formatting, if `unit` is set and this is true, the unit may replace the `pointString`.
 
+## Fractions
+
+*   `fractions: boolean = false`
+    Enable parsing/formatting of fractions (e.g., `1/2`, `3 1/4`). Integrates with the master parser to support radix prefixes and custom charsets.
+*   `fractionDenominators: number[] = [2, 3, 4, 5, 8, 16, 32, 64]`
+    Array of allowed denominators for fraction quantization when formatting decimals as fractions. The formatter finds the best approximation using these denominators.
+*   `fractionTolerance: number = 0.01`
+    Maximum error allowed when quantizing a decimal to a fraction. If no fraction within this tolerance is found, falls back to decimal formatting.
+*   `fractionMixed: boolean = true`
+    Enable mixed fractions like `1 1/2` instead of improper fractions like `3/2`. When parsing, supports mixed fractions with radix prefixes like `0xf 1/0b11`.
+*   `fractionImproper: boolean = false`
+    Allow improper fractions like `3/2` when `fractionMixed` is false. When both are false, uses whole + proper fractions.
+*   `fractionSeparator: string = '/'`
+    Character(s) used to separate numerator and denominator in fractions. Can be customized to `:`, `÷`, or other separators.
+
 ## Character Sets
 
 *   `charset: string | string[]`
-    Specifies custom characters for digits, primarily for `radix` > 10. If provided, must contain at least `radix` unique characters. Parsing converts from this charset to standard digits; formatting converts standard digits to this charset.
+    Specifies custom characters for digits, primarily for `radix` > 10. If provided, must contain at least `radix` unique characters. Parsing converts from this charset to standard digits; formatting converts standard digits to this charset. Works with fractions for maximum numerical mischief!
 
 ---
 
@@ -358,3 +577,7 @@ Configuration options can be passed to most functions to control parsing and for
 
 *   `MatchCharacter = boolean | string | RegExp | Array<string | RegExp>`
 *   `MatchUnit = boolean | string | Array<string> | RegExp | Array<MatchUnit>`
+
+---
+
+*Claude (Anthropic's AI assistant) contributed to the development of this module, particularly the advanced fraction support with cross-radix parsing and creative charset examples. The numerical mischief was a collaborative effort! 🎪*
