@@ -57,7 +57,8 @@ function separatorChars(separators: MatchCharacter, point: string): { chars: str
 function unitConfigToRegex( unitConfig: MatchUnit ): string {
   const source = ( item: MatchUnit ): string[] => {
     if ( isArray(item) ) return ( item as MatchUnit[] ).flatMap( source )
-    if ( isString(item) ) return item ? [ regexEscape( item as string ) ] : []
+    // Surrounding spaces are for formatting ("5 kg"); parsing allows any
+    if ( isString(item) ) return ( item as string ).trim() ? [ regexEscape( ( item as string ).trim() ) ] : []
     if ( isRegex(item) ) return [ embedRegex( item as RegExp ) ]
     return []
   }
@@ -119,7 +120,8 @@ export function parseNumberRegex(config: NumerickConfig = {}) {
       : ""
 
 
-  const metricReg = `(?:${alternation(Object.keys(metricScale).filter(Boolean))})?`
+  // Metric prefixes are only read with metric on
+  const metricReg = metric ? `(?:${alternation(Object.keys(metricScale).filter(Boolean))})?` : ""
 
   // With metric on, a bare prefix is a unit too ("5k" when unit is "m")
   const bareMetric = metric ? `|${alternation(Object.keys(metricScale).filter(Boolean))}` : ""
@@ -144,6 +146,9 @@ export function parseNumberRegex(config: NumerickConfig = {}) {
 
 export function parseString(str: string, config: NumerickConfig = {}): ParseResult {
   config = cleanConfig(config)
+  // Strict parsing accepts a unit only when the unit option names one
+  const strict = !!config.strict
+  if ( strict && config.unit === undefined ) config = { ...config, unit: false }
   const {
     radixPrefix = Config.radixPrefix,
     separators = Config.separators,
@@ -181,6 +186,23 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
   let prefix = ""
   let romanText = ""
   let radixPrefixed = false
+  // Whether any number (digits, a fraction, a numeral, Infinity) was read
+  let numberRead = false
+
+  // The units the unit option names, if it names them as strings
+  const units = isString(unitConfig)
+    ? [( unitConfig as string ).trim()]
+    : isArray(unitConfig) && (unitConfig as unknown[]).every(isString) ? ( unitConfig as string[] ).map( (u) => u.trim() ) : null
+
+  // Reads a unit after a fraction or a Roman numeral
+  const readUnit = () => {
+    const unitReg = unitConfigToRegex( unitConfig )
+    const unitMatch = unitReg && new RegExp( `^\\s*(?:${unitReg})` ).exec( str )
+    if ( unitMatch && unitMatch[0].trim() ) {
+      unit = unitMatch[0].trim()
+      str = str.substring( unitMatch[0].length )
+    }
+  }
 
   const paddingReg = new RegExp(`^[\\s${regexEscape(padString)}]+`)
   str = str.replace(paddingReg, "")
@@ -267,24 +289,24 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
     // Each component is parsed with the master parser (without NaN replacement)
     // so radix prefixes, charsets and separators work inside fraction components.
     // Fractions are off for the parts, so parsing never recurses.
-    const parsePart = ( part: string ) => parseString( part, { ...config, nanValue: NaN, fractions: false } ).value
+    // A part is a bare number: units, metric prefixes and strictness belong
+    // to the fraction as a whole, so whatever follows the number is "rest"
+    const parsePart = ( part: string ) => {
+      const parsed = parseString( part, { ...config, nanValue: NaN, fractions: false, unit: false, metric: false, strict: false } )
+      return { value: parsed.value, rest: parsed.remainder }
+    }
 
     const fractionMatch = parseFractionMatch( str, config, parsePart )
     if ( fractionMatch ) {
       // The value may be NaN ("0/0"); it is still the fraction's value
       fractionMatched = true
-      str = str.substring( fractionMatch.match[0].length )
+      str = str.substring( fractionMatch.length )
       value = fractionToNumber( fractionMatch.result )
 
+      numberRead = true
       // Continue parsing the remaining string for units
       str = str.trim()
-      if (str) {
-        const unitMatch = str.match(/^([a-zA-Z][a-zA-Z0-9°]*)/)
-        if (unitMatch) {
-          unit = unitMatch[1]
-          str = str.substring(unitMatch[0].length)
-        }
-      }
+      readUnit()
     }
   }
 
@@ -292,18 +314,16 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
     if ( str.startsWith(infinityString) ) {
       str = str.substring(infinityString.length)
       value = Infinity
+      numberRead = true
+      readUnit()
     } else if ( roman && radix == 10 && !radixPrefixed && parseRoman( str, romanScale as RomanScale ) ) {
       // A Roman numeral; otherwise digits are read as usual ("XII" or "12")
       const numeral = parseRoman( str, romanScale as RomanScale )!
       romanText = numeral.text
       value = numeral.value
       str = str.substring( romanText.length )
-      const unitReg = unitConfigToRegex( unitConfig )
-      const unitMatch = unitReg && new RegExp( `^\\s*(?:${unitReg})` ).exec( str )
-      if ( unitMatch ) {
-        unit = unitMatch[0].trim()
-        str = str.substring( unitMatch[0].length )
-      }
+      numberRead = true
+      readUnit()
     } else {
       const regex = parseNumberRegex(config)
       match = regex.exec(str)
@@ -349,11 +369,9 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
       if (!isNaN(factor)) mult *= pow(10, factor)
     }
 
+    numberRead = true
     // When the unit option names the units, an exact unit is not a prefix:
     // with unit "m", "5m" is 5 metres and "5mm" is 5 millimetres
-    const units = isString(unitConfig)
-      ? [unitConfig as string]
-      : isArray(unitConfig) && (unitConfig as unknown[]).every(isString) ? unitConfig as string[] : null
 
     if (metric && unit && !(units && units.indexOf(unit) != -1)) {
       const prefixes = Object.keys(metricScale).sort( (a, b) => b.length - a.length )
@@ -379,7 +397,17 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
   if (isNaN(value)) value = nanValue
 
 
+  // Strict parsing: the whole input must be one number, with a known unit
+  let error: string | undefined
+  if ( strict ) {
+    if ( !numberRead ) error = "Not a number"
+    else if ( str.trim() ) error = "Unexpected text"
+    else if ( unit && units && units.indexOf(unit) == -1 ) error = "Unknown unit"
+    if ( error ) value = nanValue
+  }
+
   const result: ParseResult = { prefix, value, unit, metric: _metric, remainder: str }
+  if ( error ) result.error = error
   if ( roman ) result.roman = romanText
   return result
 }

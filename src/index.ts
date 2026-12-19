@@ -3,13 +3,13 @@ export type { NumerickConfig, FractionResult, ConfigIssue, ParseResult }
 import { Config } from "./config"
 import * as MetricScales from "./metric"
 
-export const Metric = { ...MetricScales }
+export const Metric = Object.freeze({ ...MetricScales })
 
 import { ScaleStandard, ScaleAdditive, ScaleLower, ScaleVinculum } from "./roman"
 import type { RomanScale } from "./roman"
 export type { RomanScale }
 
-export const Roman = { ScaleStandard, ScaleAdditive, ScaleLower, ScaleVinculum }
+export const Roman = Object.freeze({ ScaleStandard, ScaleAdditive, ScaleLower, ScaleVinculum })
 
 
 import { normToNumber, numberToNorm, numberToNumber } from "./normal"

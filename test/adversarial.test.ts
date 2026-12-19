@@ -566,6 +566,8 @@ describe("normalization", () => {
     const config = { min: 0, max: 10, origin: 20 }
     expect(normToNumber(0.5, config)).toBe(5)
     expect(checkConfig(config)).toEqual([{ key: "origin", type: "warning", message: "Outside min-max range" }])
+    // The default origin below a positive range is normal (a logarithmic knob)
+    expect(checkConfig({ min: 20, max: 20000, logarithmic: true })).toEqual([])
   })
 
   // Spec decision: a deadzone covering a whole side maps that side to the origin

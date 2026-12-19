@@ -1,6 +1,8 @@
 import { pow } from "./math"
 
-export const ScaleParse = {
+// Built-in scales are frozen: copy one ({ ...Metric.ScaleFormat }) to change it
+
+export const ScaleParse = Object.freeze({
   Y: 1e24,
   Z: 1e21,
   E: 1e18,
@@ -23,9 +25,9 @@ export const ScaleParse = {
   a: 1e-18,
   z: 1e-21,
   y: 1e-24,
-}
+})
 
-export const ScaleFormat = {
+export const ScaleFormat = Object.freeze({
   Y: 1e24,
   Z: 1e21,
   E: 1e18,
@@ -43,9 +45,9 @@ export const ScaleFormat = {
   a: 1e-18,
   z: 1e-21,
   y: 1e-24,
-}
+})
 
-export const ScaleAscii = {
+export const ScaleAscii = Object.freeze({
   Y: 1e24,
   Z: 1e21,
   E: 1e18,
@@ -63,11 +65,11 @@ export const ScaleAscii = {
   a: 1e-18,
   z: 1e-21,
   y: 1e-24,
-}
+})
 
 const pow1024 = (a: number) => pow(1024, a)
 
-export const ScaleBinary = {
+export const ScaleBinary = Object.freeze({
   Yi: pow1024(8),
   Zi: pow1024(7),
   Ei: pow1024(6),
@@ -76,9 +78,9 @@ export const ScaleBinary = {
   Gi: pow1024(3),
   Mi: pow1024(2),
   Ki: pow1024(1),
-}
+})
 
-export const ScaleBinaryParse = {
+export const ScaleBinaryParse = Object.freeze({
   Yi: pow1024(8),
   Y: pow1024(8),
   yi: pow1024(8),
@@ -111,9 +113,9 @@ export const ScaleBinaryParse = {
   K: pow1024(1),
   ki: pow1024(1),
   k: pow1024(1),
-}
+})
 
-export const ScaleBinaryShort = {
+export const ScaleBinaryShort = Object.freeze({
   y: pow1024(8),
   z: pow1024(7),
   e: pow1024(6),
@@ -122,4 +124,4 @@ export const ScaleBinaryShort = {
   g: pow1024(3),
   m: pow1024(2),
   k: pow1024(1),
-}
+})

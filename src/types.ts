@@ -46,6 +46,7 @@ export interface NumerickConfig {
   metricPad?: number
 
   roman?: boolean
+  strict?: boolean
   romanScale?: { [symbol: string]: number }
 
   unit?: MatchUnit

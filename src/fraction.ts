@@ -8,13 +8,15 @@ import { formatRoman, RomanScale } from "./roman"
  * Callers can inject a richer parser (e.g. the master string parser) to support
  * radix prefixes, custom charsets, etc. The default only handles plain decimals.
  */
-export type FractionPartParser = (str: string) => number
+export type FractionPartParser = (str: string) => number | { value: number; rest: string }
 
 const defaultParsePart: FractionPartParser = (str) => parseFloat(str)
 
 export interface FractionMatch {
   result: FractionResult
   match: RegExpMatchArray
+  /** How much of the input the fraction used: text after the denominator, such as a unit, is left */
+  length: number
 }
 
 /**
@@ -146,17 +148,29 @@ export function parseFractionMatch(
   // separator, so "1/2/3" matches only "1/2" and parsing never nests
   const part = `((?:(?!${separator})\\S)+)`
 
+  // A part's value and any text after its number. The whole number and the
+  // numerator must be complete; text after the denominator (a unit, as in
+  // '2 7/16"') is left for the caller.
+  const read = (str: string) => {
+    const parsed = parsePart(str)
+    return typeof parsed === "number" ? { value: parsed, rest: "" } : parsed
+  }
+  const complete = (str: string) => {
+    const { value, rest } = read(str)
+    return rest ? NaN : value
+  }
+
   // Try mixed fraction first: "1 1/2" or "0xF 1/0B11"
   if (fractionMixed) {
     const mixedMatch = str.match(new RegExp(`^\\s*${part}\\s+${part}\\s*${separator}\\s*${part}`))
 
     if (mixedMatch) {
-      const whole = parsePart(mixedMatch[1])
-      const numerator = parsePart(mixedMatch[2])
-      const denominator = parsePart(mixedMatch[3])
+      const whole = complete(mixedMatch[1])
+      const numerator = complete(mixedMatch[2])
+      const { value: denominator, rest } = read(mixedMatch[3])
 
       if (!isNaN(whole) && !isNaN(numerator) && !isNaN(denominator)) {
-        return { result: { whole, numerator, denominator }, match: mixedMatch }
+        return { result: { whole, numerator, denominator }, match: mixedMatch, length: mixedMatch[0].length - rest.length }
       }
     }
   }
@@ -165,11 +179,11 @@ export function parseFractionMatch(
   const fractionMatch = str.match(new RegExp(`^\\s*${part}\\s*${separator}\\s*${part}`))
 
   if (fractionMatch) {
-    const numerator = parsePart(fractionMatch[1])
-    const denominator = parsePart(fractionMatch[2])
+    const numerator = complete(fractionMatch[1])
+    const { value: denominator, rest } = read(fractionMatch[2])
 
     if (!isNaN(numerator) && !isNaN(denominator)) {
-      return { result: { whole: 0, numerator, denominator }, match: fractionMatch }
+      return { result: { whole: 0, numerator, denominator }, match: fractionMatch, length: fractionMatch[0].length - rest.length }
     }
   }
 

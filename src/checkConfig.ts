@@ -10,7 +10,7 @@ const knownKeys = [
   "precision", "precisionMax", "padStart", "padZero", "padString", "zeroString",
   "signZero", "nanString", "infinityString", "nanValue", "scientific",
   "scientificString", "scientificMin", "scientificMax", "metric", "metricFudge",
-  "metricScale", "metricMin", "metricMax", "metricPad", "roman", "romanScale",
+  "metricScale", "metricMin", "metricMax", "metricPad", "roman", "romanScale", "strict",
   "unit", "separator",
   "negative", "positive", "pointString", "pointUnit", "separators",
   "separateDigits", "charset", "fractions", "fractionDenominators",
@@ -90,7 +90,8 @@ export function checkConfig(input: NumerickConfig): ConfigIssue[] {
   if (!isRealNumber(radix)) addError("radix", "Invalid value")
   if (radix < 2 || radix > 36) addError("radix", "Outside valid range")
 
-  if (origin < Math.min(min, max) || origin > Math.max(min, max))
+  // The default origin (0) is often below a positive range, as it should be
+  if (config.origin !== undefined && (origin < Math.min(min, max) || origin > Math.max(min, max)))
     addWarning("origin", "Outside min-max range")
 
   const { deadzone = Config.deadzone } = config

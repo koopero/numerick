@@ -33,6 +33,7 @@ export const Config: Readonly<NumerickConfig> = Object.freeze({
   metricMin: 0,
   metricMax: 0,
   roman: false,
+  strict: false,
   romanScale: ScaleStandard,
   prefix: "",
   unit: /[\w°]+[^\s\-*+]*/,

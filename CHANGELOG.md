@@ -10,6 +10,9 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 The first published release.
 
+Converts between human-readable strings, numbers and normalized 0…1
+controls, all from one configuration.
+
 ### Added
 
 - `stringToNumber` and `numberToString`, configured by a `NumerickConfig`
@@ -39,7 +42,10 @@ The first published release.
   no-break spaces `Intl.NumberFormat` uses as group separators.
 - `checkConfig`, which reports errors and warnings (as `ConfigIssue`
   objects) for invalid or conflicting options, including unknown option names.
-- The default `Config`, frozen.
+- `strict: true` for validating input: the whole string must be one number,
+  with a unit the `unit` option names, or the result is `nanValue` and
+  `parseValue` reports an `error`.
+- The default `Config` and the built-in `Metric` and `Roman` scales, frozen.
 - Robustness: no function throws or hangs on any input or config. A `null`
   config means the defaults, wrongly typed options are ignored (and reported
   by `checkConfig`), and inputs convert where they can (`5n` → 5).
