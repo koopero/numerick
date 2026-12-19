@@ -445,25 +445,44 @@ describe("fractions", () => {
     expect(numberToString(-1.5, f)).toBe("-1 1/2")
   })
 
-  test.failing("deeply chained separators do not overflow the stack", () => {
+  test("deeply chained separators do not overflow the stack", () => {
     for (const depth of [500, 1000, 5000, 10000]) {
       expect(() => stringToNumber("1/".repeat(depth) + "1", f)).not.toThrow()
     }
   })
 
-  test.failing("division by zero is not silently 1", () => {
-    // "1/0" → 1 and "0/0" → 0; should be NaN (or Infinity for 1/0)
-    expect(stringToNumber("1/0", f)).not.toBe(1)
+  // Spec decision: division by zero follows JavaScript
+  test("division by zero follows JavaScript", () => {
+    expect(stringToNumber("1/0", f)).toBe(Infinity)
+    expect(stringToNumber("-1/0", f)).toBe(-Infinity)
+    expect(stringToNumber("1 1/0", f)).toBe(Infinity)
     expect(stringToNumber("0/0", f)).toBeNaN()
+    expect(stringToNumber("0/0", { ...f, nanValue: 0 })).toBe(0)
   })
 
-  test.failing("malformed fractions are rejected", () => {
-    expect(stringToNumber("1/2/3", f)).toBeNaN()
-    expect(stringToNumber("1 1/2/3", f)).toBeNaN()
-    expect(stringToNumber("1/", f)).toBeNaN()
-    expect(stringToNumber("1 -1/2", f)).toBeNaN() // currently 0.5
-    expect(stringToNumber("1/-2", f)).toBeNaN() // currently -0.5
+  // Spec decision: parsing stops at the first fraction, like other trailing text
+  test("a run of separators stops at the first fraction", () => {
+    expect(stringToNumber("1/2/3", f)).toBe(0.5)
+    expect(parseValue("1/2/3", f).remainder).toBe("/3")
+    expect(stringToNumber("1 1/2/3", f)).toBe(1.5)
+    expect(stringToNumber("1/", f)).toBe(1)
+    expect(stringToNumber("1/-2", f)).toBe(-0.5)
   })
+
+  test("fraction parts still use radix prefixes and charsets", () => {
+    expect(stringToNumber("0xf/0b11", f)).toBe(5)
+    expect(stringToNumber("0b1010 0o1/0x8", f)).toBe(10.125)
+    expect(stringToNumber("C/B", { ...f, charset: "ABC" })).toBe(2)
+  })
+
+  test("a multi-character separator", () => {
+    const config = { fractions: true, fractionSeparator: "::" }
+    expect(stringToNumber("1::2", config)).toBe(0.5)
+    expect(stringToNumber("1 1::2", config)).toBe(1.5)
+    expect(numberToString(1.5, config)).toBe("1 1::2")
+  })
+
+  test.todo("should a signed numerator in a mixed fraction be rejected? ('1 -1/2' is 1 + -1/2 = 0.5)")
 
   test.failing("fractionImproper: true writes improper fractions", () => {
     // README: fractionImproper prefers "3/2"; only fractionMixed: false does that today

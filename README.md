@@ -550,7 +550,7 @@ Configuration options can be passed to most functions to control parsing and for
 ## Fractions
 
 *   `fractions: boolean = false`
-    Enable parsing/formatting of fractions (e.g., `1/2`, `3 1/4`). Integrates with the master parser to support radix prefixes and custom charsets.
+    Enable parsing/formatting of fractions (e.g., `1/2`, `3 1/4`). Integrates with the master parser to support radix prefixes and custom charsets. Parsing reads one fraction and leaves the rest as remainder (`'1/2/3'` → `0.5`). A zero denominator follows JavaScript division: `'1/0'` → `Infinity`, `'0/0'` → `NaN`.
 *   `fractionDenominators: number[] = [2, 3, 4, 5, 8, 16, 32, 64]`
     Array of allowed denominators for fraction quantization when formatting decimals as fractions. The formatter finds the best approximation using these denominators.
 *   `fractionTolerance: number = 0.01`

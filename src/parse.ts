@@ -218,34 +218,35 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
 
   let match = null
   let value = NaN
+  let fractionMatched = false
 
   // Try fraction parsing first if enabled (works with any radix for delicious numerical mischief)
   if (fractions) {
     // Each component is parsed with the master parser (without NaN replacement)
-    // so radix prefixes, charsets and separators work inside fraction components
-    const parsePart = ( part: string ) => parseString( part, { ...config, nanValue: NaN } ).value
+    // so radix prefixes, charsets and separators work inside fraction components.
+    // Fractions are off for the parts, so parsing never recurses.
+    const parsePart = ( part: string ) => parseString( part, { ...config, nanValue: NaN, fractions: false } ).value
 
     const fractionMatch = parseFractionMatch( str, config, parsePart )
     if ( fractionMatch ) {
-      const fractionValue = fractionToNumber( fractionMatch.result )
-      if ( !isNaN( fractionValue ) ) {
-        str = str.substring( fractionMatch.match[0].length )
-        value = fractionValue
+      // The value may be NaN ("0/0"); it is still the fraction's value
+      fractionMatched = true
+      str = str.substring( fractionMatch.match[0].length )
+      value = fractionToNumber( fractionMatch.result )
 
-        // Continue parsing the remaining string for units
-        str = str.trim()
-        if (str) {
-          const unitMatch = str.match(/^([a-zA-Z][a-zA-Z0-9°]*)/)
-          if (unitMatch) {
-            unit = unitMatch[1]
-            str = str.substring(unitMatch[0].length)
-          }
+      // Continue parsing the remaining string for units
+      str = str.trim()
+      if (str) {
+        const unitMatch = str.match(/^([a-zA-Z][a-zA-Z0-9°]*)/)
+        if (unitMatch) {
+          unit = unitMatch[1]
+          str = str.substring(unitMatch[0].length)
         }
       }
     }
   }
 
-  if (isNaN(value)) {
+  if (isNaN(value) && !fractionMatched) {
     if ( str.startsWith(infinityString) ) {
       str = str.substring(infinityString.length)
       value = Infinity

@@ -30,7 +30,8 @@ describe("Fraction Utilities", () => {
     test("handles invalid input", () => {
       const config = { fractions: true }
       
-      expect(parseFraction("1/0", config)).toBeNull()
+      // A zero denominator is still a fraction; its value follows JS division
+      expect(parseFraction("1/0", config)).toEqual({ whole: 0, numerator: 1, denominator: 0 })
       expect(parseFraction("abc", config)).toBeNull()
       expect(parseFraction("1.5", config)).toBeNull()
     })

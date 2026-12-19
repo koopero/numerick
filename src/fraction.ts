@@ -97,8 +97,7 @@ export function simplifyFraction(numerator: number, denominator: number): { nume
 export function fractionToNumber(fraction: FractionResult): number {
   const { whole, numerator, denominator } = fraction
   
-  if (denominator === 0) return NaN
-  
+  // Division by zero follows JavaScript: 1/0 is Infinity, 0/0 is NaN
   const fractionPart = numerator / denominator
   return whole + fractionPart
 }
@@ -159,30 +158,33 @@ export function parseFractionMatch(
   } = config
 
   const separator = regexEscape(fractionSeparator)
+  // A part is a run of non-space characters that does not contain the
+  // separator, so "1/2/3" matches only "1/2" and parsing never nests
+  const part = `((?:(?!${separator})\\S)+)`
 
   // Try mixed fraction first: "1 1/2" or "0xF 1/0B11"
   if (fractionMixed) {
-    const mixedMatch = str.match(new RegExp(`^\\s*(.+?)\\s+(.+?)\\s*${separator}\\s*(.+?)\\s*(?=\\s|$)`))
+    const mixedMatch = str.match(new RegExp(`^\\s*${part}\\s+${part}\\s*${separator}\\s*${part}`))
 
     if (mixedMatch) {
-      const whole = parsePart(mixedMatch[1].trim())
-      const numerator = parsePart(mixedMatch[2].trim())
-      const denominator = parsePart(mixedMatch[3].trim())
+      const whole = parsePart(mixedMatch[1])
+      const numerator = parsePart(mixedMatch[2])
+      const denominator = parsePart(mixedMatch[3])
 
-      if (denominator !== 0 && !isNaN(whole) && !isNaN(numerator) && !isNaN(denominator)) {
+      if (!isNaN(whole) && !isNaN(numerator) && !isNaN(denominator)) {
         return { result: { whole, numerator, denominator }, match: mixedMatch }
       }
     }
   }
 
   // Try simple fraction: "1/2" or "0xF/0B11"
-  const fractionMatch = str.match(new RegExp(`^\\s*(.+?)\\s*${separator}\\s*(.+?)\\s*(?=\\s|$)`))
+  const fractionMatch = str.match(new RegExp(`^\\s*${part}\\s*${separator}\\s*${part}`))
 
   if (fractionMatch) {
-    const numerator = parsePart(fractionMatch[1].trim())
-    const denominator = parsePart(fractionMatch[2].trim())
+    const numerator = parsePart(fractionMatch[1])
+    const denominator = parsePart(fractionMatch[2])
 
-    if (denominator !== 0 && !isNaN(numerator) && !isNaN(denominator)) {
+    if (!isNaN(numerator) && !isNaN(denominator)) {
       return { result: { whole: 0, numerator, denominator }, match: fractionMatch }
     }
   }
