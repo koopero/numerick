@@ -1,6 +1,20 @@
 # numerick
 
-`numerick` is a versatile Javascript module for parsing and formatting numbers in various human-friendly formats. It supports standard, scientific, and metric notations (including binary metric), handles different radices, and provides tools for number normalization, quantization, and range mapping with exponential scaling.
+**Convert between human-readable strings, numbers and normalized controls, all from one configuration.**
+
+One config describes a value: its range, curve, unit, precision and notation. The same config formats it for display, parses what someone types, and maps it to and from a 0…1 slider or knob position, so the three always agree.
+
+```javascript
+import { numberToString, stringToNumber, normToString, stringToNorm } from 'numerick';
+
+// A frequency knob: 20 Hz to 20 kHz on a logarithmic curve, with metric prefixes
+const frequency = { min: 20, max: 20000, logarithmic: true, metric: true, unit: 'Hz' };
+
+numberToString(1500, frequency) == '1.5kHz'; // Display a value
+stringToNumber('1.5kHz', frequency) == 1500; // Read what someone typed
+normToString(2 / 3, frequency) == '2kHz'; // Label the knob two thirds of the way round
+stringToNorm('200Hz', frequency) == 0.3333333333333333; // Turn the knob to match typed input
+```
 
 # Installation
 
@@ -8,6 +22,65 @@
 npm install numerick
 # or
 yarn add numerick
+```
+
+# Recipes
+
+Common configurations to start from. Every option is described under [Configuration](#configuration-numerickconfig).
+
+```javascript
+import { numberToString, stringToNumber, normToString, stringToNorm, parseValue, Metric } from 'numerick';
+
+// Percentage slider: whole percents, clamped to the range
+const percent = { min: 0, max: 100, unit: '%', precision: 0, clamp: true };
+normToString(0.25, percent) == '25%';
+normToString(1 / 3, percent) == '33%';
+stringToNorm('50%', percent) == 0.5;
+stringToNorm('150%', percent) == 1;
+
+// Engineering values: the metric prefix or unit replaces the point, as on parts
+const resistor = { metric: true, pointUnit: true, unit: 'Ω' };
+numberToString(4700, resistor) == '4k7Ω';
+numberToString(1e6, resistor) == '1MΩ';
+stringToNumber('2M2', resistor) == 2200000;
+stringToNumber('4.7kΩ', resistor) == 4700;
+numberToString(3.3, { unit: 'V', pointUnit: true }) == '3V3';
+
+// File sizes: binary prefixes
+const bytes = { metric: true, metricScale: Metric.ScaleBinary, unit: 'B', precisionMax: 2 };
+numberToString(1572864, bytes) == '1.5MiB';
+numberToString(512, bytes) == '512B';
+numberToString(1e9, bytes) == '953.7MiB';
+stringToNumber('4 KiB', bytes) == 4096;
+
+// Imperial measurements: sixteenths of an inch
+const inches = { fractions: true, fractionDenominators: [2, 4, 8, 16], unit: '"' };
+numberToString(2.4375, inches) == '2 7/16"';
+numberToString(0.5, inches) == '1/2"';
+stringToNumber('2 7/16"', inches) == 2.4375;
+
+// Hexadecimal input: a 0x prefix, zero-padded, any case
+const hex = { radix: 16, radixPrefix: { '0x': 16 }, padStart: true, padZero: true, length: 6 };
+numberToString(255, hex) == '0x00ff';
+stringToNumber('0xFF', hex) == 255;
+stringToNumber('ff', hex) == 255;
+
+// Currency: grouping and two decimals (precision counts the point: 3 = point + 2 digits)
+const dollars = { prefix: '$', separator: ',', precision: 3 };
+numberToString(1234.5, dollars) == '$1,234.50';
+numberToString(-5, dollars) == '-$5.00';
+stringToNumber('$1,234.50', dollars) == 1234.5;
+
+const euros = { unit: ' €', separator: '.', separators: '.', pointString: ',', precision: 3 };
+numberToString(1234.5, euros) == '1.234,50 €';
+stringToNumber('1.234,50 €', euros) == 1234.5;
+
+// Validated measurement input: strict parsing rejects anything but metres
+const metres = { strict: true, metric: true, unit: 'm' };
+stringToNumber('5km', metres) == 5000;
+stringToNumber('250mm', metres) == 0.25;
+parseValue('5kg', metres).error == 'Unexpected text';
+parseValue('five', metres).error == 'Not a number';
 ```
 
 # Features
@@ -57,6 +130,10 @@ stringToNumber('100kg') == 100;
 stringToNumber('+5') == 5;
 stringToNumber('−5') == -5; // Unicode minus
 stringToNumber('1.2.3') == 1.2; // parseValue() reports the rest in `remainder`
+
+// Strict parsing accepts only a complete number, and reports why not
+Number.isNaN(stringToNumber('1.2.3', { strict: true })) == true;
+parseValue('1.2.3', { strict: true }).error == 'Unexpected text';
 
 // Invalid input
 Number.isNaN(stringToNumber('invalid')) == true; // Returns NaN
@@ -301,7 +378,7 @@ normToNumber(0, controlRange) == 1000;
 *   **`stringToNorm(value: string, config: NumerickConfig): number`**
     Combines `stringToNumber` and `numberToNorm`. Parses a string to a number, then converts it to its normalized form.
 *   **`parseValue(value: unknown, config?: NumerickConfig): ParseResult`**
-     Parses a string, number, or boolean into a detailed result object: `{ prefix: string, value: number, unit: string, metric: string, remainder: string, error?: string }`. Handles various input types robustly.
+     Parses a string, number, or boolean into a detailed result object: `{ prefix: string, value: number, unit: string, metric: string, remainder: string, error?: string, roman?: string }`. `error` is set by strict parsing. Handles various input types robustly.
 *   **`checkConfig(config: NumerickConfig): ConfigIssue[]`** (`{ key: string, type: 'warning' | 'error', message: string }`)
     Validates a configuration object and returns an array of errors or warnings. Checks for valid radix values, Roman scales and options that `roman` ignores, charset compatibility, metric scale ordering, negative sizes and tolerances, invalid denominators, identical signs, unknown option names (likely typos), options of the wrong type, and other configuration constraints.
 
@@ -377,7 +454,7 @@ No function throws or hangs, whatever it is given. A missing or `null` config me
 *   `prefix: false | string | string[] | RegExp = ""`
     A string, array of strings, or regex to detect/expect as a prefix during parsing, before or after the sign. When formatting, a string prefix (or the first entry of an array) is written after the sign: `-$5`. A regex cannot be written. A matching `radixPrefix` follows it: `-$0xff`. A RegExp prefix only matches at the start of the string.
 *   `unit: MatchUnit = /[\w°]+[^\s\-*+]*/` (Default regex)
-    Specifies the expected unit during parsing, or the unit string to append during formatting. Can be a string, array of strings, regex, or boolean. See `MatchUnit` type. With `metric`, a string or array `unit` takes priority over prefixes: with `unit: 'm'`, `'5m'` is 5 and `'5mm'` is 0.005. When formatting, an array writes its first string entry, and a RegExp writes nothing.
+    Specifies the expected unit during parsing, or the unit string to append during formatting. Can be a string, array of strings, regex, or boolean. See `MatchUnit` type. With `metric`, a string or array `unit` takes priority over prefixes: with `unit: 'm'`, `'5m'` is 5 and `'5mm'` is 0.005. When formatting, an array writes its first string entry, and a RegExp writes nothing. Spaces around a string unit are written when formatting and optional when parsing: `unit: ' kg'` writes `'5 kg'` and reads `'5 kg'` or `'5kg'`.
 *   `positive: string = ''`
     String to prefix positive numbers with when formatting (e.g., `'+'`). Parsing always accepts `+` as well as this string.
 *   `negative: string = '-'`
@@ -445,6 +522,11 @@ No function throws or hangs, whatever it is given. A missing or `null` config me
     Format numbers as Roman numerals, and parse them. Formatting rounds half away from zero and ignores `radix`, `metric`, `scientific` and precision; sign, prefix, unit, padding and fractions still apply. Values beyond the largest symbol repeat it (`4000` → `MMMM`), up to 1000 repeats; beyond that, or for numbers the scale cannot write, the result is `nanString`. Parsing reads the longest symbol at each step, ignoring case, and subtracts a symbol that comes before a larger one, so `IV`, `IIII` and Unicode numerals like `Ⅻ` all parse. If there is no numeral, digits are read as usual (`'123'` → 123); the two are never combined (`'1X'` → 1, unit `X`). Metric prefixes are off, since `M`, `D` and `m` are numerals, and Roman numerals are only read in radix 10.
 *   `romanScale: { [symbol: string]: number } = Roman.ScaleStandard`
     Symbols and their values, written largest first. A symbol worth `0` is used for zero. See Roman Scales.
+
+## Strict Parsing
+
+*   `strict: boolean = false`
+    Parsing is lenient by default: trailing text is left in `remainder`, and any word after a number is read as its unit. With `strict: true`, the whole input must be one number (surrounding whitespace allowed), or the result is `nanValue` and `parseValue` sets `error` to `'Not a number'` or `'Unexpected text'`. A unit is accepted only if the `unit` option is set, and must be one it names: with `unit: 'm'` and `metric`, `'5km'` passes and `'5kg'` fails. Lenient signs (`+`, `−`, a sign on either side of a prefix) still pass. Formatting is not affected.
 
 ## Separators & Decimal Point
 
