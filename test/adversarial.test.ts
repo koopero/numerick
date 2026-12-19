@@ -1,0 +1,410 @@
+/**
+ * Adversarial tests: edge cases that probe the edges of the documented spec.
+ *
+ * - `test(...)`          behaviour that is correct today and must stay that way
+ * - `test.failing(...)`  a known gap: the assertion states the behaviour the
+ *                        README promises (or that round-tripping requires) and
+ *                        currently fails. When a fix lands, Jest reports the
+ *                        test as broken: switch it to `test(...)`.
+ * - `test.todo(...)`     an open spec question with no obvious right answer
+ */
+import { describe, expect, test } from "@jest/globals"
+import {
+  Config,
+  checkConfig,
+  normToNumber,
+  numberFormat,
+  numberToNorm,
+  numberToString,
+  parseValue,
+  stringToNumber,
+} from "../src"
+import type { NumerickConfig } from "../src"
+
+// Deterministic PRNG so property tests are reproducible
+function mulberry32(seed: number) {
+  return () => {
+    seed |= 0
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+function randomNumbers(count: number, minExp: number, maxExp: number, seed = 1) {
+  const random = mulberry32(seed)
+  const values: number[] = [0]
+  for (let i = 0; i < count; i++) {
+    const exp = minExp + random() * (maxExp - minExp)
+    const sign = random() < 0.5 ? -1 : 1
+    values.push(sign * Math.pow(10, exp))
+  }
+  return values
+}
+
+// Formatting truncates to a few fractional digits; allow for that
+function closeEnough(actual: number, expected: number, absolute = 1e-3) {
+  if (Object.is(actual, expected)) return true
+  const scale = Math.max(1, Math.abs(expected))
+  return Math.abs(actual - expected) <= absolute * scale
+}
+
+function roundTripFailures(values: number[], config: NumerickConfig, absolute?: number) {
+  const failures: string[] = []
+  for (const value of values) {
+    const str = numberToString(value, config)
+    const back = stringToNumber(str, config)
+    if (!closeEnough(back, value, absolute)) failures.push(`${value} -> ${JSON.stringify(str)} -> ${back}`)
+  }
+  return failures
+}
+
+describe("round-trip: stringToNumber(numberToString(x)) ≈ x", () => {
+  const ordinary = randomNumbers(300, -2, 15)
+
+  const configs: [string, NumerickConfig][] = [
+    ["default", {}],
+    ["separator ,", { separator: "," }],
+    ["metric", { metric: true }],
+    ["scientific", { scientific: true }],
+    ["positive +", { positive: "+" }],
+    ["padStart length 20", { padStart: true, length: 20 }],
+    ["padZero length 20", { padStart: true, padZero: true, length: 20 }],
+    ["unit kg", { unit: "kg" }],
+  ]
+  for (const [name, config] of configs) {
+    test(`${name}, magnitudes 1e-2 … 1e15`, () => {
+      expect(roundTripFailures(ordinary, config)).toEqual([])
+    })
+  }
+
+  test("radix 16, integers", () => {
+    const random = mulberry32(7)
+    const values = Array.from({ length: 200 }, () => Math.floor((random() - 0.5) * 1e12))
+    expect(roundTripFailures(values, { radix: 16 })).toEqual([])
+  })
+
+  test("fractions, multiples of 1/64", () => {
+    const random = mulberry32(3)
+    const values = Array.from({ length: 200 }, () => Math.round((random() - 0.5) * 2000 * 64) / 64)
+    expect(roundTripFailures(values, { fractions: true }, 1e-9)).toEqual([])
+  })
+
+  test.failing("default, magnitudes up to 1e300 (exponent text is truncated)", () => {
+    // numberToString(1.5e300) === "1.5e+3", numberToString(1.234e25) === "1.234e"
+    expect(roundTripFailures(randomNumbers(100, 15, 300), {})).toEqual([])
+  })
+
+  test.failing("separator , with magnitudes >= 1e21 (separator lands inside the exponent)", () => {
+    // numberToString(1e21, { separator: "," }) === "1e,+21"
+    expect(numberToString(1e21, { separator: "," })).toBe("1e+21")
+  })
+
+  test.failing("comma decimal point (European style)", () => {
+    const config = { pointString: ",", separator: ".", separators: "." }
+    // numberToString gives "1.234,5" but stringToNumber reads it as 12345
+    expect(stringToNumber(numberToString(1234.5, config), config)).toBe(1234.5)
+  })
+
+  test.failing("charset containing a regex metacharacter", () => {
+    const config = { radix: 2, charset: ".]" }
+    expect(numberToString(5, config)).toBe("].]")
+    expect(stringToNumber("].]", config)).toBe(5)
+  })
+
+  test.failing("charset given as a string with astral-plane emoji", () => {
+    // Array form works; string form splits surrogate pairs
+    const config = { radix: 2, charset: "😀😁" }
+    expect(numberToString(5, config)).toBe("😁😀😁")
+    expect(stringToNumber("😁😀😁", config)).toBe(5)
+  })
+
+  test("charset given as an array of emoji", () => {
+    const config = { radix: 2, charset: ["😀", "😁"] }
+    expect(numberToString(5, config)).toBe("😁😀😁")
+    expect(stringToNumber("😁😀😁", config)).toBe(5)
+  })
+
+  test.failing("prefix is written as well as read", () => {
+    // README: prefix is detected during parsing; formatting ignores it
+    const config = { prefix: "$" }
+    expect(stringToNumber(numberToString(-5, config), config)).toBe(-5)
+    expect(numberToString(5, config)).toBe("$5")
+  })
+
+  test.failing("pointUnit with metric writes the prefix as the point (4k7)", () => {
+    const config = { metric: true, pointUnit: true }
+    expect(stringToNumber("4k7", config)).toBe(4700)
+    expect(numberToString(4700, config)).toBe("4k7")
+  })
+})
+
+describe("parsing", () => {
+  test("whitespace around the number is ignored", () => {
+    expect(stringToNumber("  5")).toBe(5)
+    expect(stringToNumber("5  ")).toBe(5)
+  })
+
+  test("leading zeros are decimal, not octal", () => {
+    expect(stringToNumber("007")).toBe(7)
+    expect(stringToNumber("010")).toBe(10)
+  })
+
+  test("non-strings do not throw", () => {
+    expect(stringToNumber(null as unknown as string)).toBeNaN()
+    expect(stringToNumber(undefined as unknown as string)).toBeNaN()
+    expect(stringToNumber({} as unknown as string)).toBeNaN()
+    expect(stringToNumber(42 as unknown as string)).toBe(42)
+  })
+
+  test("overflow and underflow follow IEEE 754", () => {
+    expect(stringToNumber("1e400")).toBe(Infinity)
+    expect(stringToNumber("1e-400")).toBe(0)
+    expect(stringToNumber("-Infinity")).toBe(-Infinity)
+  })
+
+  test("pathological inputs finish quickly (no catastrophic backtracking)", () => {
+    const inputs = [
+      "1" + ",".repeat(1e5) + "x",
+      "1".repeat(1e5) + "." + "1".repeat(1e5) + "!",
+      "1" + " ".repeat(1e5) + "x",
+      "1" + "a".repeat(1e5) + " ",
+    ]
+    for (const input of inputs) {
+      const start = Date.now()
+      stringToNumber(input)
+      expect(Date.now() - start).toBeLessThan(500)
+    }
+  })
+
+  test.failing("a leading decimal point parses (.5)", () => {
+    expect(stringToNumber(".5")).toBe(0.5)
+    expect(stringToNumber("-.5")).toBe(-0.5)
+  })
+
+  test.failing("uppercase exponent parses (1E3)", () => {
+    // "1e3" is 1000 but "1E3" is 1, with "E3" taken as a unit
+    expect(stringToNumber("1E3")).toBe(1000)
+  })
+
+  test.failing("a sign before a prefix parses ('-$5')", () => {
+    // "$-5" parses as -5, but "-$5" is NaN
+    expect(stringToNumber("-$5", { prefix: "$" })).toBe(-5)
+  })
+
+  test.todo("should '+5' parse with the default config? (positive defaults to '', so it is NaN)")
+  test.todo("should a doubled sign like '--5' be rejected? (it parses as 5)")
+  test.todo("should trailing garbage make stringToNumber return NaN? ('1.2.3' → 1.2, '5-' → 5, 'Infinityx' → Infinity, '1e' → 1)")
+  test.todo("should the Unicode minus sign (U+2212) be accepted as negative?")
+  test.todo("should a space be accepted as a thousands separator? ('1 000' → 1)")
+  test.todo("should metric parsing reject repeated prefixes? ('1kk' → 1000)")
+  test.todo("'5m' with metric: true is 0.005: is there a way to mean metres?")
+})
+
+describe("formatting", () => {
+  test("NaN and infinities", () => {
+    expect(numberToString(NaN)).toBe("NaN")
+    expect(numberToString(Infinity)).toBe("Infinity")
+    expect(numberToString(-Infinity)).toBe("-Infinity")
+  })
+
+  test("negative zero is plain zero unless signZero", () => {
+    expect(numberToString(-0)).toBe("0")
+    expect(numberToString(-0, { signZero: true })).toBe("-0")
+  })
+
+  test("numberFormat parts always join to numberToString", () => {
+    const configs: NumerickConfig[] = [{}, { metric: true, unit: "g" }, { separator: ",", positive: "+" }, { fractions: true }]
+    for (const config of configs) {
+      for (const value of randomNumbers(50, -3, 9, 11)) {
+        expect(numberFormat(value, config).join("")).toBe(numberToString(value, config))
+      }
+    }
+  })
+
+  test("formatting does not mutate the config object", () => {
+    const config: NumerickConfig = { metric: true, separateDigits: [3, 2], fractionDenominators: [2, 4] }
+    const snapshot = JSON.stringify(config)
+    numberToString(123456.5, config)
+    stringToNumber("1k", config)
+    expect(JSON.stringify(config)).toBe(snapshot)
+  })
+
+  test.failing("very large numbers keep their exponent", () => {
+    expect(numberToString(1.5e300)).toBe("1.5e+300")
+    expect(numberToString(Number.MAX_VALUE)).toMatch(/e\+308$/)
+  })
+
+  test.failing("very small non-zero numbers do not collapse to zero", () => {
+    // numberToString(0.00000123) === "0.0000"
+    expect(stringToNumber(numberToString(0.00000123))).toBeGreaterThan(0)
+  })
+
+  test.failing("floating-point noise does not truncate the visible digit (0.7 * 3 is 2.1)", () => {
+    // 0.7 * 3 === 2.0999999999999996, so truncation shows "2.0"
+    expect(numberToString(0.7 * 3, { precision: 2 })).toBe("2.1")
+  })
+
+  test.failing("invalid radix is handled like parsing does (NaN), not thrown", () => {
+    expect(() => numberToString(5, { radix: 37 })).not.toThrow()
+    expect(() => numberToString(5, { radix: 1 })).not.toThrow()
+  })
+
+  test.failing("a charset shorter than the radix does not silently drop digits", () => {
+    // numberToString(5, { charset: "ab" }) === ""
+    expect(numberToString(5, { charset: "ab" })).not.toBe("")
+  })
+
+  test.failing("scientificMin: numbers above it are not forced into scientific notation", () => {
+    // README: "numbers smaller than this (in absolute value) will use scientific notation"
+    expect(numberToString(123, { scientific: true })).toBe("123")
+  })
+
+  test.failing("scientific mantissa is normalised to [1, 10)", () => {
+    // numberToString(0.0001, { scientific: true }) === "0.1e-3"
+    expect(numberToString(0.0001, { scientific: true })).toBe("1e-4")
+  })
+
+  test.todo("should precision round instead of truncate? (documented as truncating; 2.0999… → '2.0')")
+  test.todo("should non-integer or negative precision be rejected? (precision: -1 and 1.5 both act like 0)")
+})
+
+describe("normalization", () => {
+  test("round-trips without deadzone", () => {
+    const configs: NumerickConfig[] = [
+      { min: -200, max: 200, expo: 1 },
+      { min: 0, max: 100, expo: 0.5 },
+      { min: 1, max: 1000, logarithmic: true },
+      { min: 10, max: 0 },
+    ]
+    for (const config of configs) {
+      const min = Math.min(config.min as number, config.max as number)
+      const max = Math.max(config.min as number, config.max as number)
+      for (let i = 0; i <= 50; i++) {
+        const value = min + ((max - min) * i) / 50
+        expect(normToNumber(numberToNorm(value, config), config)).toBeCloseTo(value, 6)
+      }
+    }
+  })
+
+  test("clamp keeps output within min and max", () => {
+    expect(normToNumber(-1, { min: 0, max: 10, clamp: true })).toBe(0)
+    expect(normToNumber(2, { min: 0, max: 10, clamp: true })).toBe(10)
+    expect(numberToNorm(20, { min: 0, max: 10, clamp: true })).toBe(1)
+  })
+
+  test.failing("numberToNorm inverts normToNumber when a deadzone is set", () => {
+    // With deadzone: 1, numberToNorm(0) is -0.22 and the round trip gives -2.75
+    const config = { min: 0, max: 10, origin: 5, deadzone: 1 }
+    for (const value of [0, 2, 4, 6, 8, 10]) {
+      expect(normToNumber(numberToNorm(value, config), config)).toBeCloseTo(value, 6)
+    }
+  })
+
+  test.failing("numberToNorm stays within 0…1 for values within min…max", () => {
+    const config = { min: 1000, max: 2000, origin: 1500, deadzone: 50, expo: 0.5 }
+    for (const value of [1000, 1250, 1750, 2000]) {
+      const norm = numberToNorm(value, config)
+      expect(norm).toBeGreaterThanOrEqual(0)
+      expect(norm).toBeLessThanOrEqual(1)
+    }
+  })
+
+  test.failing("min === max does not produce NaN", () => {
+    expect(numberToNorm(5, { min: 5, max: 5 })).not.toBeNaN()
+  })
+
+  test.failing("normToNumber without a config uses the defaults", () => {
+    // Throws "Cannot read properties of undefined (reading 'min')"
+    expect(normToNumber(0.5, undefined as unknown as NumerickConfig)).toBe(0.5)
+  })
+
+  test.todo("what should logarithmic do with min <= 0? (normToNumber returns NaN; checkConfig does warn)")
+  test.todo("what should an origin outside min…max mean? (normToNumber(0.5) returns min…max midpoint)")
+  test.todo("should a deadzone wider than the range be an error?")
+})
+
+describe("fractions", () => {
+  const f = { fractions: true }
+
+  test("signs", () => {
+    expect(stringToNumber("-1/2", f)).toBe(-0.5)
+    expect(stringToNumber("-1 1/2", f)).toBe(-1.5)
+    expect(numberToString(-1.5, f)).toBe("-1 1/2")
+  })
+
+  test.failing("deeply chained separators do not overflow the stack", () => {
+    for (const depth of [500, 1000, 5000, 10000]) {
+      expect(() => stringToNumber("1/".repeat(depth) + "1", f)).not.toThrow()
+    }
+  })
+
+  test.failing("division by zero is not silently 1", () => {
+    // "1/0" → 1 and "0/0" → 0; should be NaN (or Infinity for 1/0)
+    expect(stringToNumber("1/0", f)).not.toBe(1)
+    expect(stringToNumber("0/0", f)).toBeNaN()
+  })
+
+  test.failing("malformed fractions are rejected", () => {
+    expect(stringToNumber("1/2/3", f)).toBeNaN()
+    expect(stringToNumber("1 1/2/3", f)).toBeNaN()
+    expect(stringToNumber("1/", f)).toBeNaN()
+    expect(stringToNumber("1 -1/2", f)).toBeNaN() // currently 0.5
+    expect(stringToNumber("1/-2", f)).toBeNaN() // currently -0.5
+  })
+
+  test.failing("fractionImproper: true writes improper fractions", () => {
+    // README: fractionImproper prefers "3/2"; only fractionMixed: false does that today
+    expect(numberToString(1.5, { fractions: true, fractionImproper: true })).toBe("3/2")
+  })
+
+  test.failing("padStart and length apply to fractions", () => {
+    expect(numberToString(0.5, { fractions: true, padStart: true, length: 6 })).toBe("   1/2")
+  })
+
+  test.failing("values far from any allowed fraction are not rounded to one", () => {
+    // 0.01 with the default 0.01 tolerance becomes "1/64" (0.0156)
+    expect(stringToNumber(numberToString(0.01, f), f)).toBeCloseTo(0.01, 4)
+  })
+
+  test.todo("with metric: true, should fractions use the metric prefix? (1500.5 → '1500 1/2')")
+  test.todo("should a fractionSeparator of ' ' be refused, since it collides with mixed fractions?")
+})
+
+describe("checkConfig", () => {
+  test("catches the documented errors", () => {
+    expect(checkConfig({ radix: 37 })).not.toEqual([])
+    expect(checkConfig({ radix: 16, charset: "01" })).not.toEqual([])
+    expect(checkConfig({ radix: 3, charset: "aab" })).not.toEqual([])
+    expect(checkConfig({ logarithmic: true, min: 0, max: 10 })).not.toEqual([])
+  })
+
+  const shouldWarn: [string, NumerickConfig][] = [
+    ["pointString is also a separator", { pointString: ",", separators: "," }],
+    ["negative equals positive", { negative: "-", positive: "-" }],
+    ["negative precision", { precision: -1 }],
+    ["negative step", { step: -1 }],
+    ["zero denominator", { fractionDenominators: [0] }],
+    ["negative length", { length: -5 }],
+    ["negative deadzone", { deadzone: -1 }],
+    ["negative fractionTolerance", { fractionTolerance: -1 }],
+    ["unknown key", { foo: 1 } as NumerickConfig],
+  ]
+  for (const [name, config] of shouldWarn) {
+    test.failing(`reports: ${name}`, () => {
+      expect(checkConfig(config)).not.toEqual([])
+    })
+  }
+})
+
+describe("shared state", () => {
+  test.failing("the exported default Config cannot be changed by callers", () => {
+    // Any caller can change defaults for every other caller in the process
+    expect(Object.isFrozen(Config)).toBe(true)
+  })
+
+  test("parseValue reports what it did not consume", () => {
+    expect(parseValue("5 kg extra")).toMatchObject({ value: 5, unit: "kg", remainder: " extra" })
+  })
+})
