@@ -2,21 +2,21 @@
   "name": "numerick",
   "version": "1.1.0",
   "description": "Bidirectional conversion between inputs and numbers",
-  "source": "src/index.ts",
-  "main": "dist/index.js",
-  "module": "dist/module.js",
-  "types": "dist/index.d.ts",
+  "type": "commonjs",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.cts",
   "files": [
-    "dist",
-    "!dist/*.map"
+    "dist"
   ],
+  "sideEffects": false,
   "scripts": {
     "test": "jest",
     "test-watch": "jest --watch",
     "prettier": "prettier -w src test",
     "lint": "eslint src test",
-    "clean": "rm -rf dist .parcel-cache",
-    "build": "parcel build"
+    "clean": "rm -rf dist",
+    "build": "tsdown"
   },
   "author": "Samm Zuest Cooper <koopero@gmail.com>",
   "license": "MIT",
@@ -26,22 +26,24 @@
     "semi": false
   },
   "devDependencies": {
+    "@arethetypeswrong/core": "^0.18.5",
     "@jest/globals": "^30.5.2",
-    "@parcel/config-default": "^2.16.4",
-    "@parcel/packager-ts": "^2.16.4",
-    "@parcel/transformer-typescript-tsc": "^2.16.4",
-    "@parcel/transformer-typescript-types": "^2.16.4",
     "@types/jest": "^30.0.0",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",
     "jest": "^30.5.2",
-    "parcel": "^2.16.4",
     "prettier": "^3.10.3",
+    "publint": "^0.3.25",
     "ts-jest": "^29.4.15",
+    "tsdown": "^0.23.10",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.76.0"
   },
-  "overrides": {
-    "@lezer/lr": "1.4.13"
+  "exports": {
+    ".": {
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs"
+    },
+    "./package.json": "./package.json"
   }
 }
