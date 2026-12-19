@@ -405,15 +405,34 @@ describe("normalization", () => {
     expect(numberToNorm(20, { min: 0, max: 10, clamp: true })).toBe(1)
   })
 
-  test.failing("numberToNorm inverts normToNumber when a deadzone is set", () => {
-    // With deadzone: 1, numberToNorm(0) is -0.22 and the round trip gives -2.75
-    const config = { min: 0, max: 10, origin: 5, deadzone: 1 }
-    for (const value of [0, 2, 4, 6, 8, 10]) {
-      expect(normToNumber(numberToNorm(value, config), config)).toBeCloseTo(value, 6)
+  test("numberToNorm inverts normToNumber when a deadzone is set", () => {
+    const configs: NumerickConfig[] = [
+      { min: 0, max: 10, origin: 5, deadzone: 1 },
+      { min: 1000, max: 2000, origin: 1500, deadzone: 50, expo: 0.5 },
+      { min: -100, max: 300, origin: 0, deadzone: 10, expo: -1 },
+    ]
+    for (const config of configs) {
+      // The deadzone is a band of positions (norm values) that all give the
+      // origin; every number in min…max is still reachable, so numbers
+      // round-trip exactly
+      const { min, max } = config as Required<NumerickConfig>
+      for (let i = 0; i <= 40; i++) {
+        const value = min + ((max - min) * i) / 40
+        expect(normToNumber(numberToNorm(value, config), config)).toBeCloseTo(value, 6)
+      }
     }
   })
 
-  test.failing("numberToNorm stays within 0…1 for values within min…max", () => {
+  test("the deadzone collapses to the origin", () => {
+    const config = { min: 0, max: 10, origin: 5, deadzone: 1 }
+    expect(numberToNorm(5, config)).toBe(0.5)
+    expect(normToNumber(0.5, config)).toBe(5)
+    expect(normToNumber(0.55, config)).toBe(5)
+    expect(numberToNorm(0, config)).toBe(0)
+    expect(numberToNorm(10, config)).toBe(1)
+  })
+
+  test("numberToNorm stays within 0…1 for values within min…max", () => {
     const config = { min: 1000, max: 2000, origin: 1500, deadzone: 50, expo: 0.5 }
     for (const value of [1000, 1250, 1750, 2000]) {
       const norm = numberToNorm(value, config)
