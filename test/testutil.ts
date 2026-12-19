@@ -8,7 +8,6 @@ import {
   numberToNumber,
 } from "../src"
 
-import * as asciichart from "asciichart"
 
 export function testConversions(name: string, config: NumerickConfig) {
   describe(name, () => {
@@ -39,27 +38,6 @@ export function testConversions(name: string, config: NumerickConfig) {
         const backToNorm = stringToNorm(string, config)
         expect(backToNorm).toBeCloseTo(norm, 2)
       }
-    })
-  })
-}
-
-export function expoGraph(name: string, config: NumerickConfig) {
-  describe(name, () => {
-    test("expo graph above ^", () => {
-      const div = 160
-      const data = []
-      for (let index = 0; index <= div; index++) {
-        const norm = index / div
-        const number = normToNumber(norm, config)
-        data.push(number)
-      }
-
-      console.log(
-        `expoGraph::${name} ${JSON.stringify(config)}\n\n${asciichart.plot(
-          data,
-          { height: 40 }
-        )}`
-      )
     })
   })
 }

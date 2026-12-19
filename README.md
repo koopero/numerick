@@ -21,20 +21,6 @@ yarn add numerick
 *   Detailed number formatting into constituent parts (sign, whole, fraction, unit, etc.) for custom rendering (e.g., HTML).
 *   Configuration validation.
 
-# Interactive Demo 🎪
-
-Try the **live interactive demo** to explore all features with real-time configuration editing:
-
-```bash
-npm run demo
-```
-
-This launches a comprehensive playground featuring:
-- **Live configuration editing** for all options
-- **Interactive examples** of numerical mischief  
-- **Format breakdown** and parse details
-- **Cross-radix fractions**, emoji number systems, and more!
-
 # Usage
 
 ## Parsing Numbers from Strings

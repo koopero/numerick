@@ -16,11 +16,7 @@
     "prettier": "prettier -w src test",
     "lint": "eslint src test",
     "clean": "rm -rf dist .parcel-cache",
-    "build": "parcel build",
-    "demo": "cd demo && npm install && npm run dev",
-    "demo:build": "npm run build && cd demo && npm install && npm run build",
-    "demo:preview": "cd demo && npm run preview",
-    "demo:deploy": "npm run demo:build && gh-pages -d demo/dist"
+    "build": "parcel build"
   },
   "author": "Samm Zuest Cooper <koopero@gmail.com>",
   "license": "MIT",
@@ -36,7 +32,6 @@
     "@parcel/transformer-typescript-tsc": "^2.16.4",
     "@parcel/transformer-typescript-types": "^2.16.4",
     "@types/jest": "^30.0.0",
-    "asciichart": "^1.5.25",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",
     "jest": "^30.5.2",
