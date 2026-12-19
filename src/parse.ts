@@ -178,7 +178,6 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
   str = str.replace(paddingReg, "")
 
   let sign = 1
-  // eslint-disable-next-line no-constant-condition
   while ( true ) {
     if ( negative && str.startsWith(negative) ) {
       sign = -sign

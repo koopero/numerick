@@ -26,20 +26,23 @@
     "semi": false
   },
   "devDependencies": {
-    "@jest/globals": "^29.7.0",
-    "@parcel/config-default": "^2.14.4",
-    "@parcel/packager-ts": "^2.14.4",
-    "@parcel/transformer-typescript-tsc": "^2.14.4",
-    "@parcel/transformer-typescript-types": "^2.14.4",
-    "@types/jest": "^29.5.14",
-    "@typescript-eslint/eslint-plugin": "^8.31.0",
-    "@typescript-eslint/parser": "^8.31.0",
+    "@jest/globals": "^30.5.2",
+    "@parcel/config-default": "^2.16.4",
+    "@parcel/packager-ts": "^2.16.4",
+    "@parcel/transformer-typescript-tsc": "^2.16.4",
+    "@parcel/transformer-typescript-types": "^2.16.4",
+    "@types/jest": "^30.0.0",
     "asciichart": "^1.5.25",
-    "eslint": "^8.57.0",
-    "jest": "^29.7.0",
-    "parcel": "^2.14.4",
-    "prettier": "^3.5.3",
-    "ts-jest": "^29.3.2",
-    "typescript": "^5.8.3"
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "jest": "^30.5.2",
+    "parcel": "^2.16.4",
+    "prettier": "^3.10.3",
+    "ts-jest": "^29.4.15",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.76.0"
+  },
+  "overrides": {
+    "@lezer/lr": "1.4.13"
   }
 }
