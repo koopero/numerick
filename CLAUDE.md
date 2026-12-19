@@ -60,10 +60,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Outputs: ES modules (`dist/index.mjs` + `index.d.mts`) and CommonJS (`dist/index.cjs` + `index.d.cts`)
 - The build rewrites the `main`, `module`, `types` and `exports` fields in `package.json` to match its output, then checks the package with publint and arethetypeswrong
 
-### Workflow Directory
-
-The `workflow/` directory contains `.tpy` files for automated documentation and code analysis tasks using various AI models. These are not part of the main codebase but are used for project maintenance and improvement.
-
 ## Key Concepts
 
 - **Metric Scales**: Support for both standard (k, M, G) and binary (Ki, Mi, Gi) metric prefixes
