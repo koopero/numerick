@@ -61,7 +61,6 @@ export interface NumerickConfig {
   fractionDenominators?: number[]
   fractionTolerance?: number
   fractionMixed?: boolean
-  fractionImproper?: boolean
   fractionSeparator?: string
 }
 

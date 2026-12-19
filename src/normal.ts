@@ -156,10 +156,13 @@ export function numberToNorm(value: number, config: NumerickConfig = {}) {
   value = numberApplyExpo(value, config, -1)
   value = numberDeadzone(value, config, -1)
 
-  value = logarithmic
-    ? (log(value - origin) - log(min - origin)) /
-      (log(max - origin) - log(min - origin))
-    : (value - min) / (max - min)
+  // A range with no width (min === max) has only one position: 0
+  if (min === max) value = 0
+  else
+    value = logarithmic
+      ? (log(value - origin) - log(min - origin)) /
+        (log(max - origin) - log(min - origin))
+      : (value - min) / (max - min)
 
   if (clamp) {
     value = saturate(value)

@@ -12,7 +12,7 @@ const knownKeys = [
   "metricScale", "metricMin", "metricMax", "metricPad", "unit", "separator",
   "negative", "positive", "pointString", "pointUnit", "separators",
   "separateDigits", "charset", "fractions", "fractionDenominators",
-  "fractionTolerance", "fractionMixed", "fractionImproper", "fractionSeparator",
+  "fractionTolerance", "fractionMixed", "fractionSeparator",
 ]
 
 export function checkConfig(config: NumerickConfig): ConfigIssue[] {

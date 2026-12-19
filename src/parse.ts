@@ -233,6 +233,8 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
         config = { ...config, radix }
         prefix += item
         str = str.substring(item.length)
+        // Leniently accept a sign after the radix prefix too ("0x-ff")
+        sign *= readSigns()
         break
       }
     }

@@ -127,11 +127,33 @@ describe("round-trip: stringToNumber(numberToString(x)) ≈ x", () => {
     expect(stringToNumber("😁😀😁", config)).toBe(5)
   })
 
-  test.failing("prefix is written as well as read", () => {
-    // README: prefix is detected during parsing; formatting ignores it
+  test("prefix is written as well as read", () => {
     const config = { prefix: "$" }
     expect(stringToNumber(numberToString(-5, config), config)).toBe(-5)
     expect(numberToString(5, config)).toBe("$5")
+    // The sign comes first, padding before both
+    expect(numberToString(-5, config)).toBe("-$5")
+    expect(numberToString(-5, { ...config, padStart: true, length: 5 })).toBe("  -$5")
+    expect(numberToString(-5, { ...config, padStart: true, padZero: true, length: 5 })).toBe("-$005")
+    expect(numberToString(5, { prefix: ["€", "EUR"] })).toBe("€5")
+    expect(numberToString(5, { prefix: /\$/ })).toBe("5")
+    expect(numberToString(NaN, config)).toBe("NaN")
+    expect(numberToString(-0.5, { ...config, fractions: true })).toBe("-$1/2")
+  })
+
+  test("negative numbers with a radix prefix round-trip", () => {
+    const config = { radix: 16, radixPrefix: { "0x": 16 } }
+    expect(numberToString(-255, config)).toBe("-0xff")
+    expect(stringToNumber("-0xff", config)).toBe(-255)
+    expect(stringToNumber("0x-ff", config)).toBe(-255)
+    expect(numberToString(-255, { ...config, prefix: "$" })).toBe("-$0xff")
+    expect(stringToNumber("-$0xff", { ...config, prefix: "$" })).toBe(-255)
+  })
+
+  test("numberFormat parts are in reading order", () => {
+    expect(numberFormat(-1234.5, { prefix: "$", separator: ",", unit: "k", padStart: true, length: 12 })).toEqual(
+      ["  ", "-", "$", "", "1,234", ".", "5", "", "", "", "k"]
+    )
   })
 
   test("pointUnit with metric writes the prefix as the point (4k7)", () => {
@@ -406,14 +428,17 @@ describe("formatting", () => {
     })
   })
 
-  test.failing("invalid radix is handled like parsing does (NaN), not thrown", () => {
-    expect(() => numberToString(5, { radix: 37 })).not.toThrow()
-    expect(() => numberToString(5, { radix: 1 })).not.toThrow()
+  test("invalid radix is handled like parsing does (NaN), not thrown", () => {
+    expect(numberToString(5, { radix: 37 })).toBe("NaN")
+    expect(numberToString(5, { radix: 1 })).toBe("NaN")
+    expect(numberToString(5, { radix: 2.5 })).toBe("NaN")
+    expect(numberToString(5, { radix: 37, nanString: "?" })).toBe("?")
+    expect(numberToString(0.5, { radix: 37, fractions: true })).toBe("NaN")
   })
 
-  test.failing("a charset shorter than the radix does not silently drop digits", () => {
-    // numberToString(5, { charset: "ab" }) === ""
-    expect(numberToString(5, { charset: "ab" })).not.toBe("")
+  test("a charset shorter than the radix formats as NaN", () => {
+    expect(numberToString(5, { charset: "ab" })).toBe("NaN")
+    expect(numberToString(5, { charset: "ab", radix: 2 })).toBe("bab")
   })
 
   test("scientificMin: numbers above it are not forced into scientific notation", () => {
@@ -488,8 +513,11 @@ describe("normalization", () => {
     }
   })
 
-  test.failing("min === max does not produce NaN", () => {
-    expect(numberToNorm(5, { min: 5, max: 5 })).not.toBeNaN()
+  test("min === max normalizes to 0", () => {
+    expect(numberToNorm(5, { min: 5, max: 5 })).toBe(0)
+    expect(numberToNorm(7, { min: 5, max: 5 })).toBe(0)
+    expect(numberToNorm(5, { min: 5, max: 5, logarithmic: true, origin: 0 })).toBe(0)
+    expect(normToNumber(numberToNorm(5, { min: 5, max: 5 }), { min: 5, max: 5 })).toBe(5)
   })
 
   test("normToNumber without a config uses the defaults", () => {
@@ -549,9 +577,14 @@ describe("fractions", () => {
 
   test.todo("should a signed numerator in a mixed fraction be rejected? ('1 -1/2' is 1 + -1/2 = 0.5)")
 
-  test.failing("fractionImproper: true writes improper fractions", () => {
-    // README: fractionImproper prefers "3/2"; only fractionMixed: false does that today
-    expect(numberToString(1.5, { fractions: true, fractionImproper: true })).toBe("3/2")
+  // Spec decision: fractionImproper is removed; fractionMixed alone decides
+  test("fractionMixed alone chooses mixed or improper", () => {
+    expect(numberToString(1.5, { fractions: true })).toBe("1 1/2")
+    expect(numberToString(1.5, { fractions: true, fractionMixed: false })).toBe("3/2")
+    expect(numberToString(-2.25, { fractions: true, fractionMixed: false })).toBe("-9/4")
+    expect(checkConfig({ fractionImproper: true } as NumerickConfig)).toEqual([
+      { key: "fractionImproper", type: "warning", message: "Unknown option" },
+    ])
   })
 
   test("padStart and length apply to fractions", () => {
@@ -561,9 +594,13 @@ describe("fractions", () => {
     expect(numberToString(1.5, { fractions: true, padStart: true, length: 8, unit: "in" })).toBe(" 1 1/2in")
   })
 
-  test.failing("values far from any allowed fraction are not rounded to one", () => {
-    // 0.01 with the default 0.01 tolerance becomes "1/64" (0.0156)
-    expect(stringToNumber(numberToString(0.01, f), f)).toBeCloseTo(0.01, 4)
+  // Spec decision: fractionTolerance is relative to the value
+  test("values far from any allowed fraction are not rounded to one", () => {
+    expect(numberToString(0.01, f)).toBe("0.01")
+    expect(numberToString(1 / 3, f)).toBe("1/3")
+    expect(numberToString(1000.333, f)).toBe("1000 1/3") // big values allow more absolute error
+    expect(numberToString(0.34, f)).toBe("0.34") // nearest is 11/32, 1.1% off
+    expect(numberToString(0.34, { ...f, fractionTolerance: 0.02 })).toBe("11/32")
   })
 
   test.todo("with metric: true, should fractions use the metric prefix? (1500.5 → '1500 1/2')")
@@ -604,9 +641,14 @@ describe("checkConfig", () => {
 })
 
 describe("shared state", () => {
-  test.failing("the exported default Config cannot be changed by callers", () => {
-    // Any caller can change defaults for every other caller in the process
+  test("the exported default Config cannot be changed by callers", () => {
     expect(Object.isFrozen(Config)).toBe(true)
+    expect(Object.isFrozen(Config.fractionDenominators)).toBe(true)
+    expect(Object.isFrozen(Config.radixPrefix)).toBe(true)
+    expect(() => {
+      ;(Config as NumerickConfig).radix = 16
+    }).toThrow(TypeError)
+    expect(stringToNumber("10")).toBe(10)
   })
 
   test("parseValue reports what it did not consume", () => {

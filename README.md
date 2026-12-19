@@ -230,14 +230,15 @@ stringToNumber('GC/AT', dnaConfig) == 11; // GC₄ / AT₄ = 2×4+3 / 0×4+1 = 1
 const preciseConfig = {
   fractions: true,
   fractionDenominators: [2, 3, 4, 5, 8, 16, 32, 64], // Allowed denominators
-  fractionTolerance: 0.001, // How close decimal must be to fraction
-  fractionMixed: true, // Enable mixed fractions like "1 1/2"
-  fractionImproper: false, // Prefer "1 1/2" over "3/2"
+  fractionTolerance: 0.001, // Within 0.1% of the value
+  fractionMixed: true, // "1 1/2" rather than "3/2"
   fractionSeparator: '/', // Can be changed to ':' or other separator
 };
 
 numberToString(3.14159, preciseConfig) == '3 9/64'; // Closest fraction approximation
 numberToString(0.6666, preciseConfig) == '2/3'; // Within tolerance
+numberToString(1.5, { fractions: true, fractionMixed: false }) == '3/2'; // Improper
+numberToString(0.01, { fractions: true }) == '0.01'; // No fraction within 1% of 0.01
 
 // Custom separator
 numberToString(0.5, { fractions: true, fractionSeparator: ':' }) == '1:2';
@@ -316,8 +317,9 @@ const config = {
 };
 
 const [
-  prefix, // e.g., padding or radix prefix like "0x"
+  padding, // Spaces added by padStart to reach length
   sign, // "+", "-", or ""
+  prefix, // The prefix option and/or a radix prefix like "0x"
   nan, // "NaN", "Infinity", or ""
   whole, // Integer part, potentially with separators
   point, // Decimal point character (e.g., "." or ",")
@@ -330,8 +332,9 @@ const [
 
 // Example rendering in React:
 <span>
-  <span className="prefix">{prefix}</span>
+  <span className="padding">{padding}</span>
   <span className={`sign ${sign === '+' ? 'positive' : sign === '-' ? 'negative' : ''}`}>{sign}</span>
+  <span className="prefix">{prefix}</span>
   <span className="nan">{nan}</span>
   <span className="whole">{whole}</span>
   <span className="point">{point}</span>
@@ -344,7 +347,7 @@ const [
 
 // Example with fractions enabled:
 const fractionExample = numberFormat(0.75, { fractions: true });
-// Returns: ["", "", "", "", "", "", "3/4", "", "", ""]
+// Returns: ["", "", "", "", "", "", "", "3/4", "", "", ""]
 ```
 
 ## Normalized Numbers
@@ -398,11 +401,11 @@ normToNumber(0, controlRange) == 1000;
 *   **`stringToNumber(value: string, config?: NumerickConfig): number`**
     Parses a number from a string according to the configuration. Returns `NaN` (or `config.nanValue`) on failure.
 *   **`numberFormat(value: number, config?: NumerickConfig): string[]`**
-    Formats a number into an array of its constituent parts: `[prefix, sign, nan, whole, point, fract, multiplier, exponent, unit]`.
+    Formats a number into an array of its constituent parts, in reading order: `[padding, sign, prefix, nan, whole, point, fract, fraction, multiplier, exponent, unit]`. Joined, they equal `numberToString`.
 *   **`normToNumber(value: number, config?: NumerickConfig): number`**
     Converts a normalized value (typically 0-1) to a number based on `min`, `max`, `origin`, `expo`, `deadzone`, `logarithmic` settings in the config.
 *   **`numberToNorm(value: number, config?: NumerickConfig): number`**
-    Converts a number to its normalized form (typically 0-1) based on `min`, `max`, `origin`, `expo`, `deadzone`, `logarithmic` settings in the config.
+    Converts a number to its normalized form (typically 0-1) based on `min`, `max`, `origin`, `expo`, `deadzone`, `logarithmic` settings in the config. If `min === max`, returns `0`.
 *   **`numberToNumber(value: number, config?: NumerickConfig): number`**
     Applies quantization, clamping, and other transformations to a number without normalization. Useful for processing numbers within their original range.
 *   **`normToString(value: number, config: NumerickConfig): string`**
@@ -411,8 +414,11 @@ normToNumber(0, controlRange) == 1000;
     Combines `stringToNumber` and `numberToNorm`. Parses a string to a number, then converts it to its normalized form.
 *   **`parseValue(value: unknown, config?: NumerickConfig): ParseResult`**
      Parses a string, number, or boolean into a detailed result object: `{ prefix: string, value: number, unit: string, metric: string, remainder: string, error?: string }`. Handles various input types robustly.
-*   **`checkConfig(config: NumerickConfig): { key: string, type: 'warning' | 'error', message: string }[]`**
+*   **`checkConfig(config: NumerickConfig): ConfigIssue[]`** (`{ key: string, type: 'warning' | 'error', message: string }`)
     Validates a configuration object and returns an array of errors or warnings. Checks for valid radix values, charset compatibility, metric scale ordering, negative sizes and tolerances, invalid denominators, identical signs, unknown option names (likely typos), and other configuration constraints.
+
+*   **`Config`**
+    The default configuration, frozen. Pass your own config object to any function to override defaults.
 
 ## Metric Scales
 
@@ -470,7 +476,7 @@ Configuration options can be passed to most functions to control parsing and for
 *   `padString: string = ' '`
     The character to use for padding when `padStart` is true and `padZero` is false.
 *   `prefix: false | string | string[] | RegExp = ""`
-    A string, array of strings, or regex to detect/expect as a prefix during parsing. When formatting, if `radixPrefix` is used, the corresponding prefix might be added.
+    A string, array of strings, or regex to detect/expect as a prefix during parsing, before or after the sign. When formatting, a string prefix (or the first entry of an array) is written after the sign: `-$5`. A regex cannot be written. A matching `radixPrefix` follows it: `-$0xff`.
 *   `unit: MatchUnit = /[\w°]+[^\s\-*+]*/` (Default regex)
     Specifies the expected unit during parsing, or the unit string to append during formatting. Can be a string, array of strings, regex, or boolean. See `MatchUnit` type.
 *   `positive: string = ''`
@@ -485,7 +491,7 @@ Configuration options can be passed to most functions to control parsing and for
 ## Radix (Number Base)
 
 *   `radix: number = 10`
-    The numerical base (2-36) for parsing and formatting. *Note: Floating point numbers with radix other than 10 might have limitations.*
+    The numerical base (2-36) for parsing and formatting. An invalid radix parses and formats as `NaN` (`nanString`). *Note: Floating point numbers with radix other than 10 might have limitations.*
 *   `radixPrefix: false | { [key: string]: number } = { "0x": 16, "0X": 16, "0b": 2, "0B": 2, "0o": 8, "0O": 8 }` (Default object)
     When parsing, detects prefixes (like `0x`) to set the radix automatically. When formatting, adds the corresponding prefix if the radix matches one in the map. Set to `false` to disable.
 
@@ -554,18 +560,16 @@ Configuration options can be passed to most functions to control parsing and for
 *   `fractionDenominators: number[] = [2, 3, 4, 5, 8, 16, 32, 64]`
     Array of allowed denominators for fraction quantization when formatting decimals as fractions. The formatter finds the best approximation using these denominators.
 *   `fractionTolerance: number = 0.01`
-    Maximum error allowed when quantizing a decimal to a fraction. If no fraction within this tolerance is found, falls back to decimal formatting.
+    Maximum error allowed when quantizing a decimal to a fraction, relative to the value: `0.01` means within 1%. If no fraction is close enough, falls back to decimal formatting, so `0.01` stays `0.01` rather than becoming `1/64`.
 *   `fractionMixed: boolean = true`
-    Enable mixed fractions like `1 1/2` instead of improper fractions like `3/2`. When parsing, supports mixed fractions with radix prefixes like `0xf 1/0b11`.
-*   `fractionImproper: boolean = false`
-    Allow improper fractions like `3/2` when `fractionMixed` is false. When both are false, uses whole + proper fractions.
+    Write mixed fractions like `1 1/2`; when `false`, write improper fractions like `3/2`. When parsing, supports mixed fractions with radix prefixes like `0xf 1/0b11`.
 *   `fractionSeparator: string = '/'`
     Character(s) used to separate numerator and denominator in fractions. Can be customized to `:`, `÷`, or other separators.
 
 ## Character Sets
 
 *   `charset: string | string[]`
-    Specifies custom characters for digits, primarily for `radix` > 10. If provided, must contain at least `radix` unique characters. Parsing converts from this charset to standard digits; formatting converts standard digits to this charset. Works with fractions for maximum numerical mischief!
+    Specifies custom characters for digits, primarily for `radix` > 10. If provided, must contain at least `radix` unique characters (counted by code point, so emoji work in a string); with fewer, formatting gives `nanString`. Parsing converts from this charset to standard digits; formatting converts standard digits to this charset. Works with fractions for maximum numerical mischief!
 
 ---
 

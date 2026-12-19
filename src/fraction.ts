@@ -17,7 +17,10 @@ export interface FractionMatch {
 }
 
 /**
- * Quantizes a decimal number to the nearest fraction based on allowed denominators
+ * Quantizes a non-negative decimal number to the nearest fraction with one of
+ * the allowed denominators. The fraction must be within fractionTolerance of
+ * the value, relative to the value (0.01 means within 1%). Returns a mixed
+ * fraction; formatFraction writes it as improper when fractionMixed is false.
  */
 export function quantizeToFraction(
   value: number,
@@ -26,14 +29,13 @@ export function quantizeToFraction(
   const {
     fractionDenominators = Config.fractionDenominators,
     fractionTolerance = Config.fractionTolerance,
-    fractionMixed = Config.fractionMixed,
-    fractionImproper = Config.fractionImproper,
   } = config
 
   if (!fractionDenominators || fractionDenominators.length === 0) {
     return null
   }
 
+  const allowedError = fractionTolerance * Math.abs(value)
   let bestMatch: FractionResult | null = null
   let smallestError = Infinity
 
@@ -41,37 +43,15 @@ export function quantizeToFraction(
     if (denominator <= 0) continue
 
     const totalNumerator = Math.round(value * denominator)
-    const reconstructed = totalNumerator / denominator
-    const error = Math.abs(value - reconstructed)
+    const error = Math.abs(value - totalNumerator / denominator)
 
-    if (error < smallestError && error <= fractionTolerance) {
+    if (error < smallestError && error <= allowedError) {
       smallestError = error
-
-      if (fractionMixed && Math.abs(totalNumerator) >= denominator) {
-        // Mixed fraction: "1 1/2"
-        const whole = Math.floor(totalNumerator / denominator)
-        const numerator = totalNumerator - (whole * denominator)
-        
-        if (numerator === 0) {
-          // Whole number
-          bestMatch = { whole, numerator: 0, denominator: 1 }
-        } else {
-          bestMatch = { whole, numerator: Math.abs(numerator), denominator }
-        }
-      } else if (fractionImproper || Math.abs(totalNumerator) < denominator) {
-        // Improper fraction: "3/2" or proper fraction: "1/2"
-        bestMatch = { whole: 0, numerator: totalNumerator, denominator }
-      } else {
-        // Mixed fractions not allowed, improper not allowed, so use whole + proper
-        const whole = Math.floor(totalNumerator / denominator)
-        const numerator = totalNumerator - (whole * denominator)
-        
-        if (numerator === 0) {
-          bestMatch = { whole, numerator: 0, denominator: 1 }
-        } else {
-          bestMatch = { whole, numerator: Math.abs(numerator), denominator }
-        }
-      }
+      const whole = Math.floor(totalNumerator / denominator)
+      const numerator = totalNumerator - whole * denominator
+      bestMatch = numerator === 0
+        ? { whole, numerator: 0, denominator: 1 }
+        : { whole, numerator, denominator }
     }
   }
 

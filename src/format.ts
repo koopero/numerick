@@ -1,7 +1,7 @@
 import { MatchUnit, NumerickConfig } from "./types"
 import { Config } from "./config"
 import { ScaleFormat } from "./metric"
-import { isNegativeZero, pow, splitFractional, applyCharset, charsetStandard, isObject } from "./math"
+import { isNegativeZero, pow, splitFractional, applyCharset, charsetStandard, charsetChars, isObject, isArray, isString } from "./math"
 import { quantizeToFraction, formatFraction } from "./fraction"
 
 function unitConfigToString(unitConfig: MatchUnit) {
@@ -52,11 +52,13 @@ function formatParts(num: number, config: NumerickConfig, carried: boolean): str
     pointUnit = Config.pointUnit,
     charset,
     fractions = Config.fractions,
+    prefix = Config.prefix,
   } = config
 
   let { unit = Config.unit } = config
   unit = unitConfigToString(unit)
 
+  let resultPadding = ""
   let resultPrefix = ""
   let resultSign = ""
   let resultNaN = ""
@@ -70,9 +72,37 @@ function formatParts(num: number, config: NumerickConfig, carried: boolean): str
   let multiplier = 1
   let scientificExponent: number | null = null
 
+  const parts = () => [
+    resultPadding,
+    resultSign,
+    resultPrefix,
+    resultNaN,
+    resultWhole,
+    resultPoint,
+    resultFract,
+    resultFraction,
+    resultMultiplier,
+    resultExponent,
+    unit as string,
+  ]
+
+  // An unusable radix or charset formats as NaN, as it parses
+  if (
+    !(Number.isInteger(radix) && radix >= 2 && radix <= 36) ||
+    (charset && charsetChars(charset).length < radix)
+  ) {
+    resultNaN = nanString
+    return parts()
+  }
+
   const sign = num < 0 || (signZero && isNegativeZero(num)) ? -1 : 1
   resultSign =
     sign < 0 || (signZero && isNegativeZero(num * sign)) ? negative : positive
+
+  // The prefix is written after the sign ("-$5"); a RegExp prefix can only be
+  // parsed, not written
+  if (isString(prefix)) resultPrefix = prefix as string
+  else if (isArray(prefix)) resultPrefix = (prefix as string[])[0] || ""
 
   // Try fraction formatting if enabled (works with any radix for delicious numerical mischief)
   if (fractions && !isNaN(num) && isFinite(num)) {
@@ -87,45 +117,24 @@ function formatParts(num: number, config: NumerickConfig, carried: boolean): str
         resultFraction = formatFraction(fractionResult, config)
 
         if (padStart && length) {
-          let lengthSoFar = resultSign.length + resultFraction.length + unit.length
+          let lengthSoFar = resultSign.length + resultPrefix.length + resultFraction.length + unit.length
           const padWith = padZero && zeroString ? zeroString : padString
           while (padWith && lengthSoFar < length) {
             if (padZero) resultFraction = padWith + resultFraction
-            else resultPrefix = padWith + resultPrefix
+            else resultPadding = padWith + resultPadding
             lengthSoFar += padWith.length
           }
         }
 
-        return [
-          resultPrefix,
-          resultSign,
-          resultNaN,
-          resultWhole,
-          resultPoint,
-          resultFract,
-          resultFraction,
-          resultMultiplier,
-          resultExponent,
-          unit,
-        ]
+        return parts()
       }
     }
   }
 
   if (isNaN(num)) {
     resultNaN = nanString
-    return [
-      resultPrefix,
-      resultSign,
-      resultNaN,
-      resultWhole,
-      resultPoint,
-      resultFract,
-      resultFraction,
-      resultMultiplier,
-      resultExponent,
-      unit,
-    ]
+    resultPrefix = ""
+    return parts()
 
   } else if (!isFinite(num)) {
     resultNaN = infinityString
@@ -176,9 +185,9 @@ function formatParts(num: number, config: NumerickConfig, carried: boolean): str
   }
 
   if ( isObject(radixPrefix) ) {
-    for (const prefix in radixPrefix as { [key: string]: number }) {
-      if ( radixPrefix[prefix] === radix ) {
-        resultPrefix = prefix
+    for (const key in radixPrefix as { [key: string]: number }) {
+      if ( radixPrefix[key] === radix ) {
+        resultPrefix += key
         break
       }
     }
@@ -294,23 +303,12 @@ function formatParts(num: number, config: NumerickConfig, carried: boolean): str
     }
   } else if (padStart && padString && length) {
     while (lengthSoFar < length) {
-      resultPrefix = padString + resultPrefix
+      resultPadding = padString + resultPadding
       lengthSoFar += padString.length
     }
   }
 
-  return [
-    resultPrefix,
-    resultSign,
-    resultNaN,
-    resultWhole,
-    resultPoint,
-    resultFract,
-    resultFraction,
-    resultMultiplier,
-    resultExponent,
-    unit,
-  ]
+  return parts()
 }
 
 

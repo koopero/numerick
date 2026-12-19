@@ -284,19 +284,19 @@ describe("Fraction Integration", () => {
       const config = { fractions: true, fractionDenominators: [2, 4, 8] }
       
       const result = numberFormat(0.5, config)
-      expect(result).toEqual(["", "", "", "", "", "", "1/2", "", "", ""])
+      expect(result).toEqual(["", "", "", "", "", "", "", "1/2", "", "", ""])
     })
 
     test("clears other format fields when using fractions", () => {
       const config = { fractions: true, fractionDenominators: [2, 4, 8] }
       
       const result = numberFormat(0.75, config)
-      expect(result[3]).toBe("") // whole
-      expect(result[4]).toBe("") // point
-      expect(result[5]).toBe("") // fract
-      expect(result[6]).toBe("3/4") // fraction
-      expect(result[7]).toBe("") // multiplier
-      expect(result[8]).toBe("") // exponent
+      expect(result[4]).toBe("") // whole
+      expect(result[5]).toBe("") // point
+      expect(result[6]).toBe("") // fract
+      expect(result[7]).toBe("3/4") // fraction
+      expect(result[8]).toBe("") // multiplier
+      expect(result[9]).toBe("") // exponent
     })
   })
 })

@@ -1,17 +1,18 @@
 import { NumerickConfig } from "./types"
 
-export const radixPrefixEnable = {
+export const radixPrefixEnable: Readonly<{ [key: string]: number }> = Object.freeze({
   "0x": 16,
   "0b": 2,
   "0o": 8,
   "0X": 16,
   "0B": 2,
   "0O": 8,
-}
+})
 
 export const pointUnitEnable = /[a-zA-Z.]/
 
-export const Config: NumerickConfig = {
+// The defaults. Frozen: pass your own config to override them.
+export const Config: Readonly<NumerickConfig> = Object.freeze({
   radix: 10,
   radixPrefix: radixPrefixEnable,
   min: 0,
@@ -51,12 +52,11 @@ export const Config: NumerickConfig = {
   precisionMax: 5,
   bias: 0.5,
   fractions: false,
-  fractionDenominators: [2, 3, 4, 5, 8, 16, 32, 64],
+  fractionDenominators: Object.freeze([2, 3, 4, 5, 8, 16, 32, 64]) as number[],
   fractionTolerance: 0.01,
   fractionMixed: true,
-  fractionImproper: false,
   fractionSeparator: "/",
-}
+})
 
 const percentDefaults = {
   max: 100,
