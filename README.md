@@ -689,6 +689,11 @@ const coins = { roman: true, romanScale: { Q: 25, D: 10, N: 5, P: 1 } };
 numberToString(37, coins) == 'QDPP';
 numberToString(99, coins) == 'QQQDDPPPP';
 
+// Greedy isn't always fewest: with coins of 4, 3 and 1, six is FPP, though TT is shorter
+const oddCoins = { roman: true, romanScale: { F: 4, T: 3, P: 1 } };
+numberToString(6, oddCoins) == 'FPP';
+stringToNumber('TT', oddCoins) == 6;
+
 // Lazy Roman, where 1999 is MIM (lenient parsing already reads it)
 const lazy = { roman: true, romanScale: { ...Roman.ScaleStandard, IM: 999, IC: 99 } };
 numberToString(1999, lazy) == 'MIM';
