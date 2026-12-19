@@ -274,12 +274,12 @@ Configuration options can be passed to most functions to control parsing and for
 
 *   `expo: number = 0`
     Applies an exponential curve when converting to/from normalized form. `0` is linear. `1` is quadratic (`pow(value, 2)`), `2` is cubic, etc. Negative values produce inverse curves. Scaling is relative to `origin`.
-*   `origin: number = 0` (within the `min`/`max` range)
-    The center point for `expo` scaling, quantization, and `deadzone`. For a bidirectional control from -100 to 100, you might use `origin: 0`. For 1000-2000 PWM, use `origin: 1500`.
+*   `origin: number = 0`
+    The center point for `expo` scaling, quantization, and `deadzone`. For a bidirectional control from -100 to 100, you might use `origin: 0`. For 1000-2000 PWM, use `origin: 1500`. It should lie within `min`…`max`; one outside is still used as given, and `checkConfig` warns.
 *   `deadzone: number = 0`
-    Specifies a range around `origin` where input values map directly to `origin`. When converting *from* normalized form (`normToNumber`), values within `origin +/- deadzone` output `origin`. The remaining range is scaled to preserve `min` and `max`.
+    Specifies a range around `origin` where input values map directly to `origin`. When converting *from* normalized form (`normToNumber`), values within `origin +/- deadzone` output `origin`. The remaining range is scaled to preserve `min` and `max`. If the deadzone covers a whole side of the range, that entire side maps to `origin` (`checkConfig` warns).
 *   `logarithmic: boolean = false`
-    Uses logarithmic scaling instead of linear/exponential when converting between normalized and real values. `min` and `max` must be > 0 relative to `origin`. Useful for parameters like frequencies.
+    Uses logarithmic scaling instead of linear/exponential when converting between normalized and real values. `min` and `max` must be > 0 relative to `origin`. Useful for parameters like frequencies. If not, results are `NaN` and `checkConfig` reports an error.
 
 ## String Formatting - General
 
@@ -296,7 +296,7 @@ Configuration options can be passed to most functions to control parsing and for
 *   `prefix: false | string | string[] | RegExp = ""`
     A string, array of strings, or regex to detect/expect as a prefix during parsing, before or after the sign. When formatting, a string prefix (or the first entry of an array) is written after the sign: `-$5`. A regex cannot be written. A matching `radixPrefix` follows it: `-$0xff`.
 *   `unit: MatchUnit = /[\w°]+[^\s\-*+]*/` (Default regex)
-    Specifies the expected unit during parsing, or the unit string to append during formatting. Can be a string, array of strings, regex, or boolean. See `MatchUnit` type.
+    Specifies the expected unit during parsing, or the unit string to append during formatting. Can be a string, array of strings, regex, or boolean. See `MatchUnit` type. With `metric`, a string or array `unit` takes priority over prefixes: with `unit: 'm'`, `'5m'` is 5 and `'5mm'` is 0.005.
 *   `positive: string = ''`
     String to prefix positive numbers with when formatting (e.g., `'+'`). Parsing always accepts `+` as well as this string.
 *   `negative: string = '-'`
@@ -316,7 +316,7 @@ Configuration options can be passed to most functions to control parsing and for
 ## Precision & Rounding (Formatting)
 
 *   `precision: number = 1` (Default)
-    Controls how many characters are spent on the decimal point and fractional digits. Extra digits are rounded like `Intl.NumberFormat`: the shortest decimal form of the number (what `String(n)` shows) is rounded half away from zero, so `2.675` becomes `2.68` (`toFixed` gives `2.67`). If rounding carries into a new digit, the metric prefix or scientific exponent is chosen again, so `999999.99` with `metric: true` formats as `1M`.
+    Controls how many characters are spent on the decimal point and fractional digits. Extra digits are rounded like `Intl.NumberFormat`: the shortest decimal form of the number (what `String(n)` shows) is rounded half away from zero, so `2.675` becomes `2.68` (`toFixed` gives `2.67`). If rounding carries into a new digit, the metric prefix or scientific exponent is chosen again, so `999999.99` with `metric: true` formats as `1M`. Fractional values are rounded down and negative values act as `0`.
     *   `0`: No fractional part: `12.5` → `"13"`.
     *   `1`: Adaptive. With `length` set, uses whatever room is left after the rest of the string; otherwise uses `precisionMax`. Trailing zeros are dropped: `1.99999` → `"2"`.
     *   `>1`: Exactly `precision - 1` fractional digits, padded with zeros: `{ precision: 4 }` formats `12.3456` as `"12.346"` and `1.1` as `"1.100"`.
@@ -346,7 +346,7 @@ Configuration options can be passed to most functions to control parsing and for
 ## Metric Notation
 
 *   `metric: boolean = false`
-    Enable parsing/formatting of metric prefixes (k, M, m, μ, etc.).
+    Enable parsing/formatting of metric prefixes (k, M, m, μ, etc.). Parsing reads one prefix; anything after it is the unit (`'1kk'` → 1000 with unit `k`). When `fractions` is also on, fractions take priority.
 *   `metricScale: object = Metric.ScaleFormat` (Default for formatting), `Metric.ScaleParse` (Default for parsing)
     An object mapping metric prefixes (strings) to their numeric multipliers (e.g., `{ k: 1000, M: 1e6 }`). See Metric Scales section.
 *   `metricFudge: number = 1`
@@ -364,8 +364,8 @@ Configuration options can be passed to most functions to control parsing and for
     Digit group separator for formatting (e.g., `,` for `1,000`).
 *   `separateDigits: number | number[] = 3`
     Number of digits per group when using `separator`. Can be an array for variable group sizes (e.g., `[3, 2]` for Indian `1,00,000`).
-*   `separators: MatchCharacter = ",'_"` (Default)
-    Characters or regex patterns allowed as digit group separators during parsing. Group size is ignored during parsing. `true` means the defaults and `false` means none. The `pointString` character is never treated as a separator, so `{ pointString: ',' }` parses `1'000,5` as `1000.5`. See `MatchCharacter` type.
+*   `separators: MatchCharacter = ",'_\u00a0\u202f"` (Default: comma, apostrophe, underscore, and the no-break and narrow no-break spaces that `Intl.NumberFormat` uses)
+    Characters or regex patterns allowed as digit group separators during parsing. Group size is ignored during parsing. `true` means the defaults and `false` means none. The `pointString` character is never treated as a separator, so `{ pointString: ',' }` parses `1'000,5` as `1000.5`. See `MatchCharacter` type. A plain space is not a default separator, since it would clash with mixed fractions and units; add it with `separators: ' '`.
 *   `pointString: string = '.'`
     The character(s) to use as the decimal point during formatting and parsing (unless `pointUnit` overrides). Parsing accepts a leading point: `.5` → `0.5`.
 *   `pointUnit: MatchUnit = false` (Default)
@@ -380,9 +380,9 @@ Configuration options can be passed to most functions to control parsing and for
 *   `fractionTolerance: number = 0.01`
     Maximum error allowed when quantizing a decimal to a fraction, relative to the value: `0.01` means within 1%. If no fraction is close enough, falls back to decimal formatting, so `0.01` stays `0.01` rather than becoming `1/64`.
 *   `fractionMixed: boolean = true`
-    Write mixed fractions like `1 1/2`; when `false`, write improper fractions like `3/2`. When parsing, supports mixed fractions with radix prefixes like `0xf 1/0b11`.
+    Write mixed fractions like `1 1/2`; when `false`, write improper fractions like `3/2`. When parsing, supports mixed fractions with radix prefixes like `0xf 1/0b11`. A signed numerator adds: `'1 -1/2'` → `0.5`.
 *   `fractionSeparator: string = '/'`
-    Character(s) used to separate numerator and denominator in fractions. Can be customized to `:`, `÷`, or other separators.
+    Character(s) used to separate numerator and denominator in fractions. Can be customized to `:`, `÷`, or other separators. It cannot be empty, or contain whitespace while `fractionMixed` is on (`checkConfig` reports an error).
 
 ## Character Sets
 

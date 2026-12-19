@@ -36,6 +36,16 @@ export function checkConfig(config: NumerickConfig): ConfigIssue[] {
     if (value !== undefined && !(isRealNumber(value) && value >= 0)) addError(key, "Must be a number >= 0")
   }
 
+  for (const key of ["precision", "precisionMax"] as const) {
+    const value = config[key]
+    if (isRealNumber(value) && value >= 0 && !Number.isInteger(value)) addWarning(key, "Not an integer; rounded down")
+  }
+
+  const { fractionSeparator = Config.fractionSeparator, fractionMixed = Config.fractionMixed } = config
+  if (!fractionSeparator) addError("fractionSeparator", "Empty")
+  else if (fractionMixed && /\s/.test(fractionSeparator))
+    addError("fractionSeparator", "Whitespace clashes with mixed fractions")
+
   if (config.negative !== undefined && config.negative === config.positive)
     addError("positive", "Same as negative")
 
@@ -69,6 +79,12 @@ export function checkConfig(config: NumerickConfig): ConfigIssue[] {
 
   if (origin < Math.min(min, max) || origin > Math.max(min, max))
     addWarning("origin", "Outside min-max range")
+
+  const { deadzone = Config.deadzone } = config
+  // A side with no width (origin at min or max) has nothing to cover
+  const sides = [max - origin, origin - min].map(Math.abs).filter((side) => side > 0)
+  if (deadzone > 0 && sides.some((side) => deadzone >= side))
+    addWarning("deadzone", "Covers a whole side of the range")
 
   // Count by code point, so emoji are one character each
   const chars = charsetChars(charset || charsetStandard)

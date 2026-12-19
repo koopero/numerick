@@ -80,7 +80,7 @@ export function parseNumberRegex(config: NumerickConfig = {}) {
     // infinityString = Config.infinityString,
     // padString = Config.padString,
     unit = Config.unit,
-    // metric = Config.metric,
+    metric = Config.metric,
     metricScale = ScaleParse,
     pointUnit = Config.pointUnit,
     fractions = Config.fractions,
@@ -119,8 +119,10 @@ export function parseNumberRegex(config: NumerickConfig = {}) {
       : ""
 
 
-  const metricReg = `(?:${Object.keys(metricScale).join("|")})`
+  const metricReg = `(?:${alternation(Object.keys(metricScale).filter(Boolean))})?`
   const unitReg = unitConfigToRegex(unit)
+  // With metric on, a bare prefix is a unit too ("5k" when unit is "m")
+  const bareMetric = metric ? `|${alternation(Object.keys(metricScale).filter(Boolean))}` : ""
   
   // Add negative lookahead to prevent matching numbers followed by fraction separator and digits
   // when fractions are disabled (but allow numerical mischief when enabled!)
@@ -134,7 +136,7 @@ export function parseNumberRegex(config: NumerickConfig = {}) {
   // cannot backtrack to fewer digits to dodge the fraction lookahead
   const whole = `(?:(?=(?<whole>${digit}+))\\k<whole>|(?=${regexEscape(point)}${digit}))`
   // Named groups, since pointUnit and unit regexes may bring their own groups
-  const source = `^${whole}(?:(?<point>${pointReg})(?<fraction>${digit}*))?${scientificReg}${negativeLookahead}\\s*(?<unit>${metricReg}${unitReg}|${unitReg})?`
+  const source = `^${whole}(?:(?<point>${pointReg})(?<fraction>${digit}*))?${scientificReg}${negativeLookahead}\\s*(?<unit>${metricReg}${unitReg}|${unitReg}${bareMetric})?`
 
   return new RegExp(source)
 }
@@ -154,6 +156,7 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
     infinityString = Config.infinityString,
     charset,
     prefix:prefixConfig = Config.prefix,
+    unit:unitConfig = Config.unit,
     fractions = Config.fractions,
     padString = Config.padString,
   } = config
@@ -308,9 +311,17 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
       if (!isNaN(factor)) mult *= pow(10, factor)
     }
 
-    if (metric && unit) {
-      for (const prefix in metricScale) {
-        if (prefix && unit.startsWith(prefix)) {
+    // When the unit option names the units, an exact unit is not a prefix:
+    // with unit "m", "5m" is 5 metres and "5mm" is 5 millimetres
+    const units = isString(unitConfig)
+      ? [unitConfig as string]
+      : isArray(unitConfig) && (unitConfig as unknown[]).every(isString) ? unitConfig as string[] : null
+
+    if (metric && unit && !(units && units.indexOf(unit) != -1)) {
+      const prefixes = Object.keys(metricScale).sort( (a, b) => b.length - a.length )
+      for (const prefix of prefixes) {
+        const rest = unit.substring(prefix.length)
+        if (prefix && unit.startsWith(prefix) && (!units || !rest || units.indexOf(rest) != -1)) {
           mult *= metricScale[prefix]
           _metric = prefix
           unit = unit.substring(prefix.length)

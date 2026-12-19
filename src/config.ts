@@ -36,7 +36,8 @@ export const Config: Readonly<NumerickConfig> = Object.freeze({
   pointString: ".",
   pointUnit: false,
   separator: "",
-  separators: ",'_",
+  // Includes the no-break and narrow no-break spaces that Intl uses (fr-FR, ru-RU)
+  separators: ",'_\u00a0\u202f",
   separateDigits: 3,
   nanString: "NaN",
   infinityString: "Infinity",

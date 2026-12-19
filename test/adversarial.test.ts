@@ -301,9 +301,33 @@ describe("parsing", () => {
     expect(parseValue("1.2.3").remainder).toBe(".3")
   })
 
-  test.todo("should a space be accepted as a thousands separator? ('1 000' → 1)")
-  test.todo("should metric parsing reject repeated prefixes? ('1kk' → 1000)")
-  test.todo("'5m' with metric: true is 0.005: is there a way to mean metres?")
+  // Spec decision: no-break spaces are default separators; a plain space is opt-in
+  test("no-break spaces separate thousands, a plain space does not", () => {
+    expect(stringToNumber("1\u00a0000")).toBe(1000)
+    expect(stringToNumber("1\u202f234,5", { pointString: "," })).toBe(1234.5)
+    expect(stringToNumber(new Intl.NumberFormat("fr-FR").format(1234567.5), { pointString: "," })).toBe(1234567.5)
+    expect(stringToNumber("1 000")).toBe(1)
+    expect(stringToNumber("1 000", { separators: " " })).toBe(1000)
+    expect(parseValue("5\u00a0kg")).toMatchObject({ value: 5, unit: "kg" })
+  })
+
+  // Spec decision: one metric prefix; anything after it is the unit
+  test("a repeated metric prefix is read once", () => {
+    expect(parseValue("1kk", { metric: true })).toMatchObject({ value: 1000, metric: "k", unit: "k" })
+  })
+
+  // Spec decision: when the unit option names the unit, an exact unit is not a prefix
+  test("an exact configured unit wins over a metric prefix", () => {
+    const config = { metric: true, unit: "m" }
+    expect(stringToNumber("5m", config)).toBe(5)
+    expect(stringToNumber("5mm", config)).toBe(0.005)
+    expect(stringToNumber("5km", config)).toBe(5000)
+    expect(stringToNumber("5k", config)).toBe(5000)
+    expect(stringToNumber("2g", { metric: true, unit: ["g", "m"] })).toBe(2)
+    expect(stringToNumber("2kg", { metric: true, unit: ["g", "m"] })).toBe(2000)
+    // Without a unit option nothing changes: "m" is milli
+    expect(stringToNumber("5m", { metric: true })).toBe(0.005)
+  })
 })
 
 describe("formatting", () => {
@@ -450,7 +474,14 @@ describe("formatting", () => {
     expect(numberToString(0.00099, { scientific: true })).toBe("9.9e-4")
   })
 
-  test.todo("should non-integer or negative precision be rejected? (precision: -1 and 1.5 both act like 0)")
+  // Spec decision: precision is rounded down and floored at 0
+  test("fractional precision rounds down; negative precision acts as 0", () => {
+    expect(numberToString(1.23456, { precision: 3.9 })).toBe("1.23")
+    expect(numberToString(1.23456, { precision: 1.5 })).toBe("1.2346") // adaptive, like 1
+    expect(numberToString(1.5, { precision: -1 })).toBe("2")
+    expect(numberToString(1.23456, { precisionMax: 3.5 })).toBe("1.23")
+    expect(checkConfig({ precision: 2.5 })).toEqual([{ key: "precision", type: "warning", message: "Not an integer; rounded down" }])
+  })
 })
 
 describe("normalization", () => {
@@ -524,9 +555,32 @@ describe("normalization", () => {
     expect(normToNumber(0.5)).toBe(0.5)
   })
 
-  test.todo("what should logarithmic do with min <= 0? (normToNumber returns NaN; checkConfig does warn)")
-  test.todo("what should an origin outside min…max mean? (normToNumber(0.5) returns min…max midpoint)")
-  test.todo("should a deadzone wider than the range be an error?")
+  // Spec decision: impossible log ranges stay NaN (checkConfig errors)
+  test("logarithmic with min <= origin is NaN", () => {
+    expect(normToNumber(0.5, { min: 0, max: 100, logarithmic: true })).toBeNaN()
+    expect(checkConfig({ min: 0, max: 100, logarithmic: true })).not.toEqual([])
+  })
+
+  // Spec decision: an origin outside min…max is used as given (checkConfig warns)
+  test("an origin outside min…max is used as given", () => {
+    const config = { min: 0, max: 10, origin: 20 }
+    expect(normToNumber(0.5, config)).toBe(5)
+    expect(checkConfig(config)).toEqual([{ key: "origin", type: "warning", message: "Outside min-max range" }])
+  })
+
+  // Spec decision: a deadzone covering a whole side maps that side to the origin
+  test("a deadzone wider than one side maps that side to the origin", () => {
+    const config = { min: 0, max: 10, origin: 2, deadzone: 3 }
+    expect(normToNumber(0, config)).toBe(2)
+    expect(normToNumber(0.1, config)).toBe(2)
+    expect(normToNumber(0.3, config)).toBe(2) // 3 is within the deadzone above the origin
+    expect(normToNumber(1, config)).toBe(10)
+    expect(numberToNorm(0, config)).toBe(0.2)
+    expect(Number.isFinite(numberToNorm(1, config))).toBe(true)
+    expect(checkConfig(config)).toEqual([{ key: "deadzone", type: "warning", message: "Covers a whole side of the range" }])
+    // A side with no width is not a problem
+    expect(checkConfig({ min: 0, max: 10, deadzone: 1 })).toEqual([])
+  })
 })
 
 describe("fractions", () => {
@@ -575,7 +629,11 @@ describe("fractions", () => {
     expect(numberToString(1.5, config)).toBe("1 1::2")
   })
 
-  test.todo("should a signed numerator in a mixed fraction be rejected? ('1 -1/2' is 1 + -1/2 = 0.5)")
+  // Spec decision: a signed numerator is lenient arithmetic
+  test("a signed numerator in a mixed fraction adds", () => {
+    expect(stringToNumber("1 -1/2", f)).toBe(0.5)
+    expect(stringToNumber("1 +1/2", f)).toBe(1.5)
+  })
 
   // Spec decision: fractionImproper is removed; fractionMixed alone decides
   test("fractionMixed alone chooses mixed or improper", () => {
@@ -603,8 +661,21 @@ describe("fractions", () => {
     expect(numberToString(0.34, { ...f, fractionTolerance: 0.02 })).toBe("11/32")
   })
 
-  test.todo("with metric: true, should fractions use the metric prefix? (1500.5 → '1500 1/2')")
-  test.todo("should a fractionSeparator of ' ' be refused, since it collides with mixed fractions?")
+  // Spec decision: fractions take priority over metric prefixes
+  test("fractions win over metric", () => {
+    expect(numberToString(1500.5, { fractions: true, metric: true })).toBe("1500 1/2")
+    expect(numberToString(1500.25, { fractions: true, metric: true })).toBe("1500 1/4")
+    expect(numberToString(1500.123, { fractions: true, metric: true })).toBe("1500 1/8") // nearest 64th
+  })
+
+  // Spec decision: a whitespace separator is an error while mixed fractions are on
+  test("checkConfig refuses a whitespace fractionSeparator with mixed fractions", () => {
+    expect(checkConfig({ fractionSeparator: " " })).toEqual([
+      { key: "fractionSeparator", type: "error", message: "Whitespace clashes with mixed fractions" },
+    ])
+    expect(checkConfig({ fractionSeparator: " ", fractionMixed: false })).toEqual([])
+    expect(checkConfig({ fractionSeparator: "" })).toEqual([{ key: "fractionSeparator", type: "error", message: "Empty" }])
+  })
 })
 
 describe("checkConfig", () => {

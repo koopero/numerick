@@ -25,7 +25,7 @@ function formatParts(num: number, config: NumerickConfig, carried: boolean): str
     radix = Config.radix,
     radixPrefix = false,
     length = Config.length,
-    precisionMax = Config.precisionMax,
+    precisionMax: precisionMaxOption = Config.precisionMax,
     separator = Config.separator,
     separateDigits = Config.separateDigits,
     positive = Config.positive,
@@ -33,7 +33,7 @@ function formatParts(num: number, config: NumerickConfig, carried: boolean): str
     pointString = Config.pointString,
     padStart = Config.padStart,
     padZero = Config.padZero,
-    precision = Config.precision,
+    precision: precisionOption = Config.precision,
     metric = Config.metric,
     metricFudge = Config.metricFudge,
     metricMin = Config.metricMin,
@@ -54,6 +54,10 @@ function formatParts(num: number, config: NumerickConfig, carried: boolean): str
     fractions = Config.fractions,
     prefix = Config.prefix,
   } = config
+
+  // Precision counts characters: round fractional values down, floor at 0
+  const precision = Math.max(0, Math.floor(precisionOption))
+  const precisionMax = Math.max(0, Math.floor(precisionMaxOption))
 
   let { unit = Config.unit } = config
   unit = unitConfigToString(unit)

@@ -84,7 +84,10 @@ export function numberDeadzone(
       const minDist = origin - min
       const range = value >= 0 ? maxDist : minDist
       value *= sign
-      if (effect > 0) {
+      if (deadzone >= range) {
+        // The deadzone covers this whole side: all of it is the origin
+        value = 0
+      } else if (effect > 0) {
         // Distances within the deadzone collapse to the origin; the rest of
         // [deadzone, range] is stretched over [0, range]
         value = (Math.max(0, value - deadzone) * range) / (range - deadzone)
