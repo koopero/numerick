@@ -6,6 +6,10 @@
   "main": "dist/index.js",
   "module": "dist/module.js",
   "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "!dist/*.map"
+  ],
   "scripts": {
     "test": "jest",
     "test-watch": "jest --watch",
@@ -19,7 +23,7 @@
     "demo:deploy": "npm run demo:build && gh-pages -d demo/dist"
   },
   "author": "Samm Zuest Cooper <koopero@gmail.com>",
-  "license": "ISC",
+  "license": "MIT",
   "prettier": {
     "trailingComma": "es5",
     "tabWidth": 2,

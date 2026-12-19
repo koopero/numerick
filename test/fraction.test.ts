@@ -184,8 +184,25 @@ describe("Fraction Integration", () => {
       expect(stringToNumber("1", config)).toBe(1)
       
       // Should format fractions in binary mode
-      expect(numberToString(0.5, config)).toBe("1/2") // Falls back to decimal fractions since 0.5 doesn't have a nice binary fraction
+      expect(numberToString(0.5, config)).toBe("1/10") // 1/2 written in binary
       expect(numberToString(1, config)).toBe("1")
+    })
+
+    test("formats fraction parts in radix and charset so they round-trip", () => {
+      expect(numberToString(1.75, { fractions: true, radix: 2 })).toBe("1 11/100")
+      expect(numberToString(10.5, { fractions: true, radix: 16 })).toBe("a 1/2")
+      expect(numberToString(0.5, { fractions: true, radix: 2, charset: "XY" })).toBe("Y/YX")
+      expect(numberToString(2.5, { fractions: true, radix: 2, fractionMixed: false })).toBe("101/10")
+
+      for (const config of [
+        { fractions: true, radix: 2 },
+        { fractions: true, radix: 16 },
+        { fractions: true, radix: 3, charset: "ABC" },
+      ]) {
+        for (const value of [0.5, 1.75, 2 / 3, 10.25]) {
+          expect(stringToNumber(numberToString(value, config), config)).toBeCloseTo(value, 10)
+        }
+      }
     })
 
     test("enables master parser mischief with radix prefixes in fractions", () => {

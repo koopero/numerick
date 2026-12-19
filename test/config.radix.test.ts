@@ -6,6 +6,20 @@ describe("config.radix", () => {
       expect(stringToNumber("z", { radix: 36 })).toBe(35)
     })
 
+    test("will accept uppercase digits", () => {
+      expect(stringToNumber("FF", { radix: 16 })).toBe(255)
+      expect(stringToNumber("1F", { radix: 16 })).toBe(31)
+      expect(stringToNumber("Ff.8", { radix: 16 })).toBe(255.5)
+      expect(stringToNumber("Z", { radix: 36 })).toBe(35)
+      expect(stringToNumber("0xFF")).toBe(255)
+      expect(stringToNumber("0XAB")).toBe(171)
+      expect(stringToNumber("-0xFF")).toBe(-255)
+    })
+
+    test("will keep letters beyond radix as unit", () => {
+      expect(parseValue("1FG", { radix: 16 })).toMatchObject({ value: 31, unit: "G" })
+    })
+
     test("will return NaN for invalid radix", () => {
       expect(stringToNumber("foo", { radix: 0 })).toBe(NaN)
       expect(stringToNumber("foo", { radix: 1 })).toBe(NaN)

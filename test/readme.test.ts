@@ -1,3 +1,6 @@
+import { readFileSync } from "fs"
+import { join } from "path"
+import * as numerick from "../src"
 import { stringToNumber, numberToString, normToNumber, numberToNorm } from "../src"
 import { ScaleAscii } from "../src/metric"
 
@@ -53,4 +56,59 @@ describe("examples from readme", () => {
       numberToString(1e6, { metric: true, metricMin: 1, metricMax: 1000 })
     ).toBe("1000k")
   })
+})
+
+// Every `expression == expected` line in the README's javascript code blocks
+// is evaluated against the library, so the documentation cannot drift.
+describe("README code blocks", () => {
+  const lines = readFileSync(join(__dirname, "../README.md"), "utf8").split("\n")
+  const blocks: { start: number; lines: [number, string][] }[] = []
+  let current: { start: number; lines: [number, string][] } | null = null
+  lines.forEach((line, index) => {
+    if (line.startsWith("```")) {
+      if (current) {
+        blocks.push(current)
+        current = null
+      } else if (line === "```javascript") {
+        current = { start: index + 1, lines: [] }
+      } else {
+        current = { start: -1, lines: [] }
+      }
+    } else if (current) {
+      current.lines.push([index + 1, line])
+    }
+  })
+
+  for (const block of blocks.filter((b) => b.start > 0)) {
+    test(`block at README.md:${block.start}`, () => {
+      const checks: { line: number; actual: unknown; expected: unknown; literal: string }[] = []
+      let source = ""
+      for (const [lineNumber, line] of block.lines) {
+        if (/^\s*import /.test(line)) continue
+        const match = line.match(/^\s*([^/\s].*?)\s+==\s+(.+?);?\s*(\/\/.*)?$/)
+        if (match && !/^\s*(const|let)\s/.test(line)) {
+          source += `__check(${lineNumber}, ${match[1]}, ${match[2]}, ${JSON.stringify(match[2])});\n`
+        } else {
+          source += line + "\n"
+        }
+      }
+      const api = { ...numerick }
+      new Function(...Object.keys(api), "__check", source)(
+        ...Object.values(api),
+        (line: number, actual: unknown, expected: unknown, literal: string) =>
+          checks.push({ line, actual, expected, literal })
+      )
+      expect(checks.length).toBeGreaterThan(0)
+      for (const { line, actual, expected, literal } of checks) {
+        const where = `README.md:${line}`
+        if (typeof expected === "number" && Number.isFinite(expected) && !Number.isInteger(expected)) {
+          // Allow for numbers written with fewer decimals than the result
+          const decimals = (literal.split(".")[1] || "").length
+          expect({ where, ok: Math.abs((actual as number) - expected) <= 0.5 * 10 ** -decimals, actual }).toEqual({ where, ok: true, actual })
+        } else {
+          expect({ where, actual }).toEqual({ where, actual: expected })
+        }
+      }
+    })
+  }
 })

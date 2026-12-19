@@ -57,8 +57,8 @@ stringToNumber('2MiB', { metric: true, metricScale: Metric.ScaleBinaryParse }) =
 
 // Different radix (bases)
 stringToNumber('1110.01', { radix: 2 }) == 14.25; // Binary
-stringToNumber('FF', { radix: 16 }) == 255; // Hex
-stringToNumber('0xFF', { radixPrefix: true }) == 255; // Auto-detect hex prefix
+stringToNumber('FF', { radix: 16 }) == 255; // Hex (digits are case-insensitive)
+stringToNumber('0xFF') == 255; // Radix prefixes (0x, 0o, 0b) are detected by default
 
 // Scientific notation
 stringToNumber('1.23e-3') == 0.00123;
@@ -67,7 +67,7 @@ stringToNumber('1.23e-3') == 0.00123;
 stringToNumber('100kg') == 100;
 
 // Invalid input
-stringToNumber('invalid') == NaN;
+Number.isNaN(stringToNumber('invalid')) == true; // Returns NaN
 stringToNumber('invalid', { nanValue: 0 }) == 0; // Custom NaN value
 ```
 
@@ -128,7 +128,7 @@ const binaryABC = { fractions: true, charset: 'AB', radix: 2 };
 stringToNumber('B/BA', binaryABC) == 0.5; // B/BA = 1/2 in binary
 
 // Format back to custom charset
-numberToString(0.5, { fractions: true, charset: 'XY' }) == 'Y/YX'; // 1/2 in XY charset
+numberToString(0.5, { fractions: true, charset: 'XY', radix: 2 }) == 'Y/YX'; // 1/10₂ in XY charset
 ```
 
 ### Creative "Encryption" Examples 🚀
@@ -143,7 +143,7 @@ const asciiConfig = {
   radix: 2 
 };
 
-stringToNumber('#/.#', asciiConfig) == 1; // #/.# = 1/0.1₂ = 1/1 = 1
+stringToNumber('#/.#', asciiConfig) == 1; // # = 1, .# = 01₂ = 1, so 1/1 = 1
 
 // Musical note system (base 7)
 const musicConfig = { 
@@ -161,16 +161,16 @@ const cardConfig = {
   radix: 4 
 };
 
-stringToNumber('♦ ♥/♣', cardConfig) == 2.25; // ♦=2, ♥=1, ♣=3, so 2 + 1/3
+stringToNumber('♦ ♥/♣', cardConfig) == 2.3333333333333335; // ♦=2, ♥=1, ♣=3, so 2 + 1/3
 
 // Dice system (base 6)
 const diceConfig = { 
   fractions: true, 
-  charset: '⚀⚁⚂⚃⚄⚅', // Dice faces 1-6
+  charset: '⚀⚁⚂⚃⚄⚅', // Dice faces as digits 0-5
   radix: 6 
 };
 
-stringToNumber('⚃/⚁', diceConfig) == 2; // ⚃=4, ⚁=2, so 4/2 = 2
+stringToNumber('⚃/⚁', diceConfig) == 3; // ⚃=3, ⚁=1, so 3/1 = 3
 
 // Roman-ish system with symbols
 const romanConfig = { 
@@ -179,7 +179,7 @@ const romanConfig = {
   radix: 7 
 };
 
-stringToNumber('X/V', romanConfig) == 0.4; // X=2, V=1, so 2/5 in base 7
+stringToNumber('X/V', romanConfig) == 2; // X=2, V=1, so 2/1 = 2
 ```
 
 ### Weird Radix "Encryption"
@@ -194,7 +194,7 @@ const ternaryConfig = {
   radix: 3 
 };
 
-stringToNumber('ΓΑ/ΒΑ', ternaryConfig) == 2.33; // 21₃ / 10₃ = 7/3
+stringToNumber('ΓΑ/ΒΑ', ternaryConfig) == 2; // 20₃ / 10₃ = 6/3 = 2
 
 // Base 7 with symbols
 const luckyConfig = { 
@@ -203,7 +203,7 @@ const luckyConfig = {
   radix: 7 
 };
 
-stringToNumber('$@/^', luckyConfig) == 1.4; // 20₇ / 5₇ = 14/5
+stringToNumber('$@/^', luckyConfig) == 3.5; // 20₇ / 4₇ = 14/4 = 3.5
 
 // Base 36 with alphanumeric chaos
 const alphaConfig = { 
@@ -211,7 +211,7 @@ const alphaConfig = {
   radix: 36 // Uses 0-9, a-z
 };
 
-stringToNumber('zz/10', alphaConfig) == 129.5; // zz₃₆/10₃₆ = 1295/36
+stringToNumber('zz/10', alphaConfig) == 35.97222222222222; // zz₃₆/10₃₆ = 1295/36
 
 // Pentagon base with NATO alphabet
 const natoConfig = { 
@@ -220,7 +220,7 @@ const natoConfig = {
   radix: 5 
 };
 
-stringToNumber('ED/B', natoConfig) == 11.5; // 43₅ / 1₅ = 23
+stringToNumber('ED/B', natoConfig) == 23; // 43₅ / 1₅ = 23
 
 // DNA base (A, T, G, C)
 const dnaConfig = { 
@@ -249,10 +249,7 @@ numberToString(3.14159, preciseConfig) == '3 9/64'; // Closest fraction approxim
 numberToString(0.6666, preciseConfig) == '2/3'; // Within tolerance
 
 // Custom separator
-numberToString(0.5, { 
-  fractions: true, 
-  fractionSeparator: ':' 
-}) == '1:2';
+numberToString(0.5, { fractions: true, fractionSeparator: ':' }) == '1:2';
 ```
 
 ## Formatting Numbers to Strings
@@ -272,9 +269,10 @@ numberToString(1000000, { separator: ',' }) == '1,000,000';
 numberToString(10000000, { separator: ',', separateDigits: [3, 2] }) == '1,00,00,000'; // Indian numbering system
 
 // Precision
-numberToString(12.3456, { precision: 4 }) == '12.35'; // Similar to toFixed(precision-1) behavior for simple cases
-numberToString(12.3456, { precision: 6 }) == '12.3456';
-numberToString(12345, { precision: 3 }) == '1.23e+4'; // Switches to scientific if precision limits integer digits
+numberToString(12.3456, { precision: 4 }) == '12.345'; // precision - 1 fractional digits, truncated (not rounded)
+numberToString(12.3456, { precision: 6 }) == '12.34560'; // Padded with zeros
+numberToString(12345, { precision: 3 }) == '12345.00';
+numberToString(12.3456, { precision: 0 }) == '12'; // No fractional digits
 
 // Units
 numberToString(50, { unit: 'kg' }) == '50kg';
@@ -375,7 +373,7 @@ numberToNorm(200, range) == 1;
 numberToNorm(-200, range) == 0;
 
 // Operations are reversible (within floating point precision)
-normToNumber(numberToNorm(50, range), range) ≈ 50;
+Math.round(normToNumber(numberToNorm(50, range), range)) == 50;
 
 // --- Example with origin and deadzone ---
 const controlRange = {
@@ -496,12 +494,12 @@ Configuration options can be passed to most functions to control parsing and for
 ## Precision & Rounding (Formatting)
 
 *   `precision: number = 1` (Default)
-    Controls the number of digits displayed.
-    *   `0`: No specific precision control (uses default JS conversion).
-    *   `1`: Adaptive precision based on `length` and `precisionMax`. Tries to fit within `length` by adjusting fractional digits, up to `precisionMax`.
-    *   `>1`: Attempts to show exactly `precision` significant digits (similar to `toPrecision`), potentially using scientific notation if needed.
+    Controls how many characters are spent on the decimal point and fractional digits. Extra digits are truncated, not rounded.
+    *   `0`: No fractional part: `12.3456` → `"12"`.
+    *   `1`: Adaptive. With `length` set, uses whatever room is left after the rest of the string; otherwise uses `precisionMax`. Trailing zeros are not added.
+    *   `>1`: Exactly `precision - 1` fractional digits, padded with zeros: `{ precision: 4 }` formats `12.3456` as `"12.345"` and `1.1` as `"1.100"`.
 *   `precisionMax: number = 5` (Default)
-    The maximum number of fractional digits to show when `precision: 1` is used.
+    The budget used when `precision: 1` and no `length` is set. Like `precision`, it counts the decimal point, so the default shows up to 4 fractional digits.
 
 ## Special Number Representation
 
@@ -581,3 +579,7 @@ Configuration options can be passed to most functions to control parsing and for
 ---
 
 *Claude (Anthropic's AI assistant) contributed to the development of this module, particularly the advanced fraction support with cross-radix parsing and creative charset examples. The numerical mischief was a collaborative effort! 🎪*
+
+# License
+
+MIT. See [LICENSE](LICENSE).

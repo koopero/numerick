@@ -87,6 +87,10 @@ export function parseNumberRegex(config: NumerickConfig = {}) {
   }
 
   pushDigitOptions( charset )
+  // The standard charset is case-insensitive: accept "FF" as well as "ff"
+  if ( charset === charsetStandard && radix > 10 ) {
+    pushDigitOptions( charsetStandard.toUpperCase() )
+  }
   pushDigitOptions( separators )
 
   let pointReg = ""

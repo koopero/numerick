@@ -1,6 +1,6 @@
 import { NumerickConfig, FractionResult } from "./types"
 import { Config } from "./config"
-import { regexEscape } from "./math"
+import { regexEscape, applyCharset, charsetStandard } from "./math"
 
 /**
  * Parses a single component of a fraction (whole, numerator or denominator).
@@ -110,28 +110,37 @@ export function formatFraction(fraction: FractionResult, config: NumerickConfig 
   const {
     fractionSeparator = Config.fractionSeparator,
     fractionMixed = Config.fractionMixed,
+    radix = Config.radix,
+    charset,
   } = config
 
   const { whole, numerator, denominator } = fraction
 
+  // Integers are written in the configured radix and charset, so the
+  // output parses back with the same config
+  const int = ( n: number ) => {
+    const str = n.toString(radix)
+    return charset ? applyCharset(str, charsetStandard, charset) : str
+  }
+
   // Handle whole numbers
   if (numerator === 0 || denominator === 1) {
-    return String(whole + numerator)
+    return int(whole + numerator)
   }
 
   // Handle pure fractions (no whole part)
   if (whole === 0) {
-    return `${numerator}${fractionSeparator}${denominator}`
+    return `${int(numerator)}${fractionSeparator}${int(denominator)}`
   }
 
   // Handle mixed fractions
   if (fractionMixed) {
-    return `${whole} ${numerator}${fractionSeparator}${denominator}`
+    return `${int(whole)} ${int(numerator)}${fractionSeparator}${int(denominator)}`
   }
 
   // Convert to improper fraction
   const improperNumerator = whole * denominator + numerator
-  return `${improperNumerator}${fractionSeparator}${denominator}`
+  return `${int(improperNumerator)}${fractionSeparator}${int(denominator)}`
 }
 
 /**

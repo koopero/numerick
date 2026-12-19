@@ -1,7 +1,9 @@
 import { NumerickConfig, FractionResult } from "./types"
 export type { NumerickConfig, FractionResult }
 import { Config } from "./config"
-import * as Metric from "./metric"
+import * as MetricScales from "./metric"
+
+export const Metric = { ...MetricScales }
 
 
 import { normToNumber, numberToNorm, numberToNumber } from "./normal"
@@ -12,7 +14,6 @@ import { numberFormat } from "./format"
 
 export {
   Config,
-  Metric,
   numberToNorm,
   stringToNumber,
   numberToString,
