@@ -1,6 +1,7 @@
 import { ConfigIssue, NumerickConfig } from "./types"
 import { Config } from "./config"
 import { isRealNumber, charsetStandard, charsetChars } from "./math"
+import { cleanConfig, wrongTypes } from "./clean"
 
 // Every documented option, for spotting typos
 const knownKeys = [
@@ -16,8 +17,15 @@ const knownKeys = [
   "fractionTolerance", "fractionMixed", "fractionSeparator",
 ]
 
-export function checkConfig(config: NumerickConfig): ConfigIssue[] {
+export function checkConfig(input: NumerickConfig): ConfigIssue[] {
   const result: ConfigIssue[] = []
+
+  // No config means the defaults
+  if (input === undefined || input === null) return result
+  if (typeof input !== "object" || Array.isArray(input)) {
+    result.push({ key: "", type: "error", message: "Config must be an object" })
+    return result
+  }
 
   function addError(key: string, message: string) {
     result.push({ key, type: "error", message })
@@ -27,9 +35,13 @@ export function checkConfig(config: NumerickConfig): ConfigIssue[] {
     result.push({ key, type: "warning", message })
   }
 
-  for (const key of Object.keys(config)) {
+  for (const key of Object.keys(input)) {
     if (knownKeys.indexOf(key) == -1) addWarning(key, "Unknown option")
   }
+
+  // Wrongly typed values are ignored by every function; check the rest
+  for (const key of wrongTypes(input)) addError(key, "Wrong type; ignored")
+  const config = cleanConfig(input)
 
   const nonNegative = ["precision", "precisionMax", "length", "step", "quant", "deadzone", "fractionTolerance"] as const
   for (const key of nonNegative) {

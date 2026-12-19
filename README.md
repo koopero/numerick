@@ -258,7 +258,7 @@ normToNumber(0, controlRange) == 1000;
 *   **`parseValue(value: unknown, config?: NumerickConfig): ParseResult`**
      Parses a string, number, or boolean into a detailed result object: `{ prefix: string, value: number, unit: string, metric: string, remainder: string, error?: string }`. Handles various input types robustly.
 *   **`checkConfig(config: NumerickConfig): ConfigIssue[]`** (`{ key: string, type: 'warning' | 'error', message: string }`)
-    Validates a configuration object and returns an array of errors or warnings. Checks for valid radix values, Roman scales and options that `roman` ignores, charset compatibility, metric scale ordering, negative sizes and tolerances, invalid denominators, identical signs, unknown option names (likely typos), and other configuration constraints.
+    Validates a configuration object and returns an array of errors or warnings. Checks for valid radix values, Roman scales and options that `roman` ignores, charset compatibility, metric scale ordering, negative sizes and tolerances, invalid denominators, identical signs, unknown option names (likely typos), options of the wrong type, and other configuration constraints.
 
 *   **`Config`**
     The default configuration, frozen. Pass your own config object to any function to override defaults.
@@ -286,6 +286,8 @@ Constants available under `Roman`, for `romanScale`:
 # Configuration (`NumerickConfig`)
 
 Configuration options can be passed to most functions to control parsing and formatting behavior.
+
+No function throws or hangs, whatever it is given. A missing or `null` config means the defaults. An option of the wrong type (say, `pointString: 5`) is ignored, so its default applies, and `checkConfig` reports it. Inputs of other types convert where they can (`5n` → 5, `"12"` → 12) and are otherwise `NaN`. Regular expressions in options may use named groups.
 
 ## Range & Clamping
 
@@ -328,9 +330,9 @@ Configuration options can be passed to most functions to control parsing and for
 *   `padString: string = ' '`
     The character to use for padding when `padStart` is true and `padZero` is false.
 *   `prefix: false | string | string[] | RegExp = ""`
-    A string, array of strings, or regex to detect/expect as a prefix during parsing, before or after the sign. When formatting, a string prefix (or the first entry of an array) is written after the sign: `-$5`. A regex cannot be written. A matching `radixPrefix` follows it: `-$0xff`.
+    A string, array of strings, or regex to detect/expect as a prefix during parsing, before or after the sign. When formatting, a string prefix (or the first entry of an array) is written after the sign: `-$5`. A regex cannot be written. A matching `radixPrefix` follows it: `-$0xff`. A RegExp prefix only matches at the start of the string.
 *   `unit: MatchUnit = /[\w°]+[^\s\-*+]*/` (Default regex)
-    Specifies the expected unit during parsing, or the unit string to append during formatting. Can be a string, array of strings, regex, or boolean. See `MatchUnit` type. With `metric`, a string or array `unit` takes priority over prefixes: with `unit: 'm'`, `'5m'` is 5 and `'5mm'` is 0.005.
+    Specifies the expected unit during parsing, or the unit string to append during formatting. Can be a string, array of strings, regex, or boolean. See `MatchUnit` type. With `metric`, a string or array `unit` takes priority over prefixes: with `unit: 'm'`, `'5m'` is 5 and `'5mm'` is 0.005. When formatting, an array writes its first string entry, and a RegExp writes nothing.
 *   `positive: string = ''`
     String to prefix positive numbers with when formatting (e.g., `'+'`). Parsing always accepts `+` as well as this string.
 *   `negative: string = '-'`
@@ -350,7 +352,7 @@ Configuration options can be passed to most functions to control parsing and for
 ## Precision & Rounding (Formatting)
 
 *   `precision: number = 1` (Default)
-    Controls how many characters are spent on the decimal point and fractional digits. Extra digits are rounded like `Intl.NumberFormat`: the shortest decimal form of the number (what `String(n)` shows) is rounded half away from zero, so `2.675` becomes `2.68` (`toFixed` gives `2.67`). If rounding carries into a new digit, the metric prefix or scientific exponent is chosen again, so `999999.99` with `metric: true` formats as `1M`. Fractional values are rounded down and negative values act as `0`.
+    Controls how many characters are spent on the decimal point and fractional digits. Extra digits are rounded like `Intl.NumberFormat`: the shortest decimal form of the number (what `String(n)` shows) is rounded half away from zero, so `2.675` becomes `2.68` (`toFixed` gives `2.67`). If rounding carries into a new digit, the metric prefix or scientific exponent is chosen again, so `999999.99` with `metric: true` formats as `1M`. Fractional values are rounded down and negative values act as `0`. `Infinity` writes every digit: `5e-324` becomes `0.000…5` in full.
     *   `0`: No fractional part: `12.5` → `"13"`.
     *   `1`: Adaptive. With `length` set, uses whatever room is left after the rest of the string; otherwise uses `precisionMax`. Trailing zeros are dropped: `1.99999` → `"2"`.
     *   `>1`: Exactly `precision - 1` fractional digits, padded with zeros: `{ precision: 4 }` formats `12.3456` as `"12.346"` and `1.1` as `"1.100"`.

@@ -4,11 +4,15 @@ import { ScaleFormat } from "./metric"
 import { isNegativeZero, pow, splitFractional, applyCharset, charsetStandard, charsetChars, isObject, isArray, isString } from "./math"
 import { quantizeToFraction, formatFraction } from "./fraction"
 import { formatRoman, RomanScale } from "./roman"
+import { cleanConfig, toNumber } from "./clean"
 
-function unitConfigToString(unitConfig: MatchUnit) {
+// The unit written when formatting: a string, or the first string of an
+// array (like prefix). A RegExp can only be parsed.
+function unitConfigToString(unitConfig: MatchUnit): string {
   if (unitConfig === undefined) return ""
   if (Array.isArray(unitConfig)) {
-    return (unitConfig as string[]).join("")
+    const first = (unitConfig as MatchUnit[]).find((item) => typeof item === "string" || Array.isArray(item))
+    return first === undefined ? "" : unitConfigToString(first)
   }
   if (typeof unitConfig === "string") {
     return unitConfig
@@ -17,8 +21,18 @@ function unitConfigToString(unitConfig: MatchUnit) {
   return ""
 }
 
+/**
+ * Copies of pad that cover the characters from `from` up to `to`. Nothing
+ * when there is no pad or the target cannot be reached (Infinity, NaN), so a
+ * strange config can never loop forever.
+ */
+function fill(pad: string, from: number, to: number): string {
+  if (!pad || !Number.isFinite(to) || !(to > from)) return ""
+  return pad.repeat(Math.ceil((to - from) / pad.length))
+}
+
 export function numberFormat(num: number, config: NumerickConfig = {}): string[] {
-  return formatParts(num, config, false)
+  return formatParts(toNumber(num), cleanConfig(config), false)
 }
 
 function formatParts(num: number, config: NumerickConfig, carried: boolean): string[] {
@@ -59,8 +73,11 @@ function formatParts(num: number, config: NumerickConfig, carried: boolean): str
   } = config
 
   // Precision counts characters: round fractional values down, floor at 0
-  const precision = Math.max(0, Math.floor(precisionOption))
-  const precisionMax = Math.max(0, Math.floor(precisionMaxOption))
+  // NaN means the default; Infinity means every digit
+  const wholeAtLeast0 = (value: number, fallback: number) =>
+    Number.isNaN(value) ? fallback : Math.max(0, Math.floor(value))
+  const precision = wholeAtLeast0(precisionOption, Config.precision)
+  const precisionMax = wholeAtLeast0(precisionMaxOption, Config.precisionMax)
 
   let { unit = Config.unit } = config
   unit = unitConfigToString(unit)
@@ -124,13 +141,9 @@ function formatParts(num: number, config: NumerickConfig, carried: boolean): str
         resultFraction = formatFraction(fractionResult, config)
 
         if (padStart && length) {
-          let lengthSoFar = resultSign.length + resultPrefix.length + resultFraction.length + unit.length
-          const padWith = padZero && zeroString ? zeroString : padString
-          while (padWith && lengthSoFar < length) {
-            if (padZero) resultFraction = padWith + resultFraction
-            else resultPadding = padWith + resultPadding
-            lengthSoFar += padWith.length
-          }
+          const lengthSoFar = resultSign.length + resultPrefix.length + resultFraction.length + unit.length
+          if (padZero && zeroString) resultFraction = fill(zeroString, lengthSoFar, length) + resultFraction
+          else resultPadding = fill(padString, lengthSoFar, length)
         }
 
         return parts()
@@ -159,11 +172,8 @@ function formatParts(num: number, config: NumerickConfig, carried: boolean): str
     // A value that rounds to zero is unsigned, like other zeros
     if (Math.round(Math.abs(num)) === 0 && !signZero) resultSign = positive
     if (padStart && length) {
-      let lengthSoFar = resultSign.length + resultPrefix.length + resultWhole.length + unit.length
-      while (padString && lengthSoFar < length) {
-        resultPadding = padString + resultPadding
-        lengthSoFar += padString.length
-      }
+      const lengthSoFar = resultSign.length + resultPrefix.length + resultWhole.length + unit.length
+      resultPadding = fill(padString, lengthSoFar, length)
     }
     return parts()
   } else {
@@ -200,8 +210,7 @@ function formatParts(num: number, config: NumerickConfig, carried: boolean): str
         }
       }
 
-      if (metricPad && padString)
-        while (metricStr.length < metricPad) metricStr = padString + metricStr
+      metricStr = fill(padString, metricStr.length, metricPad) + metricStr
 
       resultMultiplier = metricStr
     }
@@ -302,15 +311,11 @@ function formatParts(num: number, config: NumerickConfig, carried: boolean): str
 
   if (digitBudget > pointPicked.length) {
     if (padZero && !padStart) {
-      while (resultFract.length < digitBudget) {
-        resultFract += zeroString
-      }
+      resultFract += fill(zeroString, resultFract.length, digitBudget)
     }
 
     if (precision > 1) {
-      while (resultFract.length < precision - 1) {
-        resultFract += zeroString
-      }
+      resultFract += fill(zeroString, resultFract.length, precision - 1)
     }
     resultFract = resultFract.substring(0, fractionDigitsFor(digitBudget))
     if (resultFract) resultPoint = pointPicked
@@ -325,15 +330,9 @@ function formatParts(num: number, config: NumerickConfig, carried: boolean): str
   lengthSoFar += resultPoint.length + resultFract.length
 
   if (padStart && padZero && zeroString && length) {
-    while (lengthSoFar < length) {
-      resultWhole = zeroString + resultWhole
-      lengthSoFar += zeroString.length
-    }
-  } else if (padStart && padString && length) {
-    while (lengthSoFar < length) {
-      resultPadding = padString + resultPadding
-      lengthSoFar += padString.length
-    }
+    resultWhole = fill(zeroString, lengthSoFar, length) + resultWhole
+  } else if (padStart && length) {
+    resultPadding = fill(padString, lengthSoFar, length)
   }
 
   return parts()

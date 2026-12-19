@@ -40,6 +40,9 @@ The first published release.
 - `checkConfig`, which reports errors and warnings (as `ConfigIssue`
   objects) for invalid or conflicting options, including unknown option names.
 - The default `Config`, frozen.
+- Robustness: no function throws or hangs on any input or config. A `null`
+  config means the defaults, wrongly typed options are ignored (and reported
+  by `checkConfig`), and inputs convert where they can (`5n` → 5).
 - ES module and CommonJS builds with TypeScript declarations for both. Runs on
   Node.js 16 and later, and in browsers.
 

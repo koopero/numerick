@@ -1,6 +1,7 @@
 import { NumerickConfig } from "./types"
 import { Config } from "./config"
 import { floor, max, pow, saturate, exp, log, minmax } from "./math"
+import { cleanConfig, toNumber } from "./clean"
 
 export function quantizeNumber(value: number, config: NumerickConfig = {}) {
   const {
@@ -107,6 +108,8 @@ export function numberDeadzone(
 
 
 export function numberToNumber(value: number, config: NumerickConfig = {}) {
+  value = toNumber(value)
+  config = cleanConfig(config)
   const {
     min = Config.min,
     max = Config.max,
@@ -128,6 +131,8 @@ export function numberToNumber(value: number, config: NumerickConfig = {}) {
 
 
 export function normToNumber(value: number, config: NumerickConfig = {}) {
+  value = toNumber(value)
+  config = cleanConfig(config)
   const {
     min = Config.min,
     max = Config.max,
@@ -147,6 +152,8 @@ export function normToNumber(value: number, config: NumerickConfig = {}) {
 }
 
 export function numberToNorm(value: number, config: NumerickConfig = {}) {
+  value = toNumber(value)
+  config = cleanConfig(config)
   const {
     min = Config.min,
     max = Config.max,

@@ -76,8 +76,23 @@ export function applyCharset(
   return str.replace(ex, (match) => target[from.indexOf(match)] ?? "")
 }
 
+// "-" is escaped too, so the result is safe inside a character class
 export function regexEscape(str: string) {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  return str.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&")
+}
+
+let embedCount = 0
+
+/**
+ * A user's RegExp as source to embed in a larger pattern: wrapped in a
+ * group, with its named groups renamed so they cannot clash with ours.
+ */
+export function embedRegex(re: RegExp): string {
+  const tag = `u${embedCount++}_`
+  const source = re.source
+    .replace(/(?<!\\)\(\?<([A-Za-z_$][\w$]*)>/g, `(?<${tag}$1>`)
+    .replace(/\\k<([A-Za-z_$][\w$]*)>/g, `\\k<${tag}$1>`)
+  return `(?:${source})`
 }
 
 export function splitFractional(str: string) {

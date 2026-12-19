@@ -1,6 +1,7 @@
 import { NumerickConfig, ParseResult } from "./types"
 import { Config, pointUnitEnable } from "./config"
-import { isArray, pow, charsetStandard, applyCharset, regexEscape, charsetChars, alternation } from "./math"
+import { isArray, pow, charsetStandard, applyCharset, regexEscape, charsetChars, alternation, embedRegex } from "./math"
+import { cleanConfig } from "./clean"
 import { MatchCharacter, MatchUnit } from "./types"
 import { ScaleParse } from "./metric"
 import { parseFractionMatch, fractionToNumber } from "./fraction"
@@ -38,13 +39,13 @@ function removeSeparators(str: string, separators: MatchCharacter) {
  * Normalises the separators option: true means the defaults, false none.
  * The decimal point is never a separator.
  */
-function separatorChars(separators: MatchCharacter, point: string): { chars: string[], patterns: string[] } {
+function separatorChars(separators: MatchCharacter, point: string): { chars: string[], patterns: RegExp[] } {
   if ( separators === true ) separators = Config.separators as MatchCharacter
   const chars: string[] = []
-  const patterns: string[] = []
+  const patterns: RegExp[] = []
   const add = ( item: unknown ) => {
     if ( isString(item) ) chars.push( ...Array.from(item as string) )
-    else if ( isRegex(item) ) patterns.push( (item as RegExp).source )
+    else if ( isRegex(item) ) patterns.push( item as RegExp )
   }
   if ( isArray(separators) ) (separators as unknown[]).forEach( add )
   else add( separators )
@@ -52,20 +53,16 @@ function separatorChars(separators: MatchCharacter, point: string): { chars: str
 }
 
 
-function unitConfigToRegex( unitConfig: MatchUnit ) {
-  if ( unitConfig === undefined ) return ""
-  if ( isArray(unitConfig) ) {
-    return `${(unitConfig as Array<string>).map( regexEscape ).join("|")}`
+// A pattern for the unit option, wrapped in a group so alternatives stay together
+function unitConfigToRegex( unitConfig: MatchUnit ): string {
+  const source = ( item: MatchUnit ): string[] => {
+    if ( isArray(item) ) return ( item as MatchUnit[] ).flatMap( source )
+    if ( isString(item) ) return item ? [ regexEscape( item as string ) ] : []
+    if ( isRegex(item) ) return [ embedRegex( item as RegExp ) ]
+    return []
   }
-  if ( isString(unitConfig) ) {
-    return regexEscape( unitConfig as string )
-  }
-
-  if ( isRegex(unitConfig) ) {
-    return ( unitConfig as RegExp ).source
-  }
-
-  return ""
+  const alternatives = source( unitConfig )
+  return alternatives.length ? `(?:${alternatives.join("|")})` : ""
 }
 
 
@@ -105,12 +102,14 @@ export function parseNumberRegex(config: NumerickConfig = {}) {
   } else if ( isString(pointUnit) ) {
     pointReg = regexEscape(pointUnit as string)
   } else if ( isRegex(pointUnit) ) { 
-    pointReg = (pointUnit as RegExp).source
+    pointReg = embedRegex(pointUnit as RegExp)
   } else {
     pointReg = regexEscape(point)
   }
 
-  const digit = `(?:${[alternation([...digits, ...seps.chars]), ...seps.patterns].filter(Boolean).join("|")})`
+  // User patterns are embedded afresh at each use, so their named groups
+  // get unique names and never clash
+  const digitP = () => `(?:${[alternation([...digits, ...seps.chars]), ...seps.patterns.map( embedRegex )].filter(Boolean).join("|")})`
 
   // The exponent marker is case-insensitive ("1E3"), unless either case is a digit
   const scientificCases = [scientificString, scientificString.toLowerCase(), scientificString.toUpperCase()]
@@ -121,7 +120,7 @@ export function parseNumberRegex(config: NumerickConfig = {}) {
 
 
   const metricReg = `(?:${alternation(Object.keys(metricScale).filter(Boolean))})?`
-  const unitReg = unitConfigToRegex(unit)
+
   // With metric on, a bare prefix is a unit too ("5k" when unit is "m")
   const bareMetric = metric ? `|${alternation(Object.keys(metricScale).filter(Boolean))}` : ""
   
@@ -135,15 +134,16 @@ export function parseNumberRegex(config: NumerickConfig = {}) {
   // A number starts with a digit, or with the decimal point and a digit (".5")
   // The whole part is matched atomically (lookahead + backreference), so it
   // cannot backtrack to fewer digits to dodge the fraction lookahead
-  const whole = `(?:(?=(?<whole>${digit}+))\\k<whole>|(?=${regexEscape(point)}${digit}))`
+  const whole = `(?:(?=(?<whole>${digitP()}+))\\k<whole>|(?=${regexEscape(point)}${digitP()}))`
   // Named groups, since pointUnit and unit regexes may bring their own groups
-  const source = `^${whole}(?:(?<point>${pointReg})(?<fraction>${digit}*))?${scientificReg}${negativeLookahead}\\s*(?<unit>${metricReg}${unitReg}|${unitReg}${bareMetric})?`
+  const source = `^${whole}(?:(?<point>${pointReg})(?<fraction>${digitP()}*))?${scientificReg}${negativeLookahead}\\s*(?<unit>${metricReg}${unitConfigToRegex(unit)}|${unitConfigToRegex(unit)}${bareMetric})?`
 
   return new RegExp(source)
 }
 
 
 export function parseString(str: string, config: NumerickConfig = {}): ParseResult {
+  config = cleanConfig(config)
   const {
     radixPrefix = Config.radixPrefix,
     separators = Config.separators,
@@ -214,8 +214,11 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
 
   // Replace prefix
   if ( isRegex( prefixConfig ) ) {
-    const match = ( prefixConfig as RegExp ).exec(str)
-    if ( match ) {
+    // Only a match at the start is a prefix
+    // A copy without g or y, which would carry lastIndex between calls
+    const re = prefixConfig as RegExp
+    const match = new RegExp( re.source, re.flags.replace( /[gy]/g, "" ) ).exec(str)
+    if ( match && match.index === 0 ) {
       prefix = match[0]
       str = str.substring(prefix.length)
     }
@@ -307,6 +310,17 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
     }
   }
 
+  // Separators alone are not a number: "," is NaN, not 0
+  if ( match ) {
+    const seps = separatorChars( separators, pointString )
+    const onlySeparators = ( part: string ) => !removeSeparators(
+      seps.patterns.reduce( ( p, pattern ) => removeSeparators( p, pattern ), part ),
+      seps.chars.join(""),
+    )
+    const groups = match.groups || {}
+    if ( onlySeparators( groups.whole || "" ) && onlySeparators( groups.fraction || "" ) ) match = null
+  }
+
   if ( match ) {
     const groups = match.groups || {}
     const parsedWhole = groups.whole || ""
@@ -324,7 +338,7 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
     const seps = separatorChars( separators, pointString )
     const clean = ( part: string ) => {
       part = removeSeparators( part, seps.chars.join("") )
-      for ( const pattern of seps.patterns ) part = removeSeparators( part, new RegExp(pattern) )
+      for ( const pattern of seps.patterns ) part = removeSeparators( part, pattern )
       return charset ? applyCharset( part, charset, charsetStandard ) : part
     }
     const parsed = ( clean(parsedWhole) || "0" ) + ( parsedPoint ? "." + clean(parsedFractional) : "" )
@@ -373,6 +387,10 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
 
 
 export function parseValue( value: unknown, config: NumerickConfig = {} ) : ParseResult {
+  config = cleanConfig(config)
+  // Unwrap Number and String objects; bigints convert to numbers
+  if ( value instanceof Number || value instanceof String ) value = value.valueOf()
+  if ( typeof value === "bigint" ) value = Number( value )
 
   let result : ParseResult = {
     prefix: "",
