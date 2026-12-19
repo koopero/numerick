@@ -304,10 +304,18 @@ function formatParts(num: number, config: NumerickConfig, carried: boolean): str
     if (precision == 1) resultFract = resultFract.replace(/0+$/, "")
   }
 
+  // A negative value that rounds to zero is unsigned, like -0 itself:
+  // -0.00001 is "0", not "-0", unless signZero is set
+  let signFreed = 0
+  if (sign < 0 && !signZero && !resultNaN && /^0*$/.test(resultWhole + resultFract)) {
+    signFreed = resultSign.length - positive.length
+    resultSign = positive
+  }
+
   resultWhole = decorateWhole(resultWhole)
   if (charset) resultFract = applyCharset(resultFract, charsetStandard, charset)
 
-  let lengthSoFar = fixedLength + resultWhole.length
+  let lengthSoFar = fixedLength - signFreed + resultWhole.length
 
   if (digitBudget > pointPicked.length) {
     if (padZero && !padStart) {

@@ -157,6 +157,7 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
     positive = Config.positive,
     metricScale = ScaleParse,
     nanValue = Config.nanValue,
+    nanString = Config.nanString,
     scientificString = Config.scientificString,
     infinityString = Config.infinityString,
     charset,
@@ -245,11 +246,12 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
       str = str.substring(prefix.length)
     }
   } else if ( isArray( prefixConfig ) ) {
-    for ( const item of prefixConfig as Array<string> ) {
-      if ( str.startsWith(item) ) {
-        prefix = item
-        str = str.substring(item.length)
-      }
+    // The longest matching entry wins, so "C$" beats "C"; only one is read
+    const items = [ ...prefixConfig as Array<string> ].sort( (a, b) => b.length - a.length )
+    const item = items.find( (item) => item && str.startsWith(item) )
+    if ( item ) {
+      prefix = item
+      str = str.substring(item.length)
     }
   } else if ( isString( prefixConfig ) ) {
     if ( str.startsWith(prefixConfig as string) ) {
@@ -316,7 +318,12 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
       value = Infinity
       numberRead = true
       readUnit()
-    } else if ( roman && radix == 10 && !radixPrefixed && parseRoman( str, romanScale as RomanScale ) ) {
+    } else if (
+      roman && radix == 10 && !radixPrefixed &&
+      // "NaN" is not N (nulla) followed by text: it stays NaN and round-trips
+      !( nanString && str.startsWith(nanString) ) &&
+      parseRoman( str, romanScale as RomanScale )
+    ) {
       // A Roman numeral; otherwise digits are read as usual ("XII" or "12")
       const numeral = parseRoman( str, romanScale as RomanScale )!
       romanText = numeral.text
@@ -420,24 +427,18 @@ export function parseValue( value: unknown, config: NumerickConfig = {} ) : Pars
   if ( value instanceof Number || value instanceof String ) value = value.valueOf()
   if ( typeof value === "bigint" ) value = Number( value )
 
-  let result : ParseResult = {
-    prefix: "",
-    value: NaN,
-    unit: "",
-    metric: "",
-    remainder: "",
-    error: undefined
-  }
+  if ( typeof value === "string" ) return parseString( value, config )
 
-  if ( typeof value === "number" ) {
-    result.value = value
-  } else if ( typeof value === "boolean" ) {
-    result.value = value ? 1 : 0
-  } else if ( typeof value === "string" ) {
-    result = parseString( value, config )
-  }
+  const { nanValue = Config.nanValue } = config
+  let number = NaN
+  if ( typeof value === "number" ) number = value
+  else if ( typeof value === "boolean" ) number = value ? 1 : 0
 
-  return result
+  // What is not a number (null, an object, NaN itself) is nanValue, as a
+  // string that fails to parse is
+  if ( isNaN(number) ) number = nanValue
+
+  return { prefix: "", value: number, unit: "", metric: "", remainder: "" }
 }
 
 

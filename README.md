@@ -452,7 +452,7 @@ No function throws or hangs, whatever it is given. A missing or `null` config me
 *   `padString: string = ' '`
     The character to use for padding when `padStart` is true and `padZero` is false.
 *   `prefix: false | string | string[] | RegExp = ""`
-    A string, array of strings, or regex to detect/expect as a prefix during parsing, before or after the sign. When formatting, a string prefix (or the first entry of an array) is written after the sign: `-$5`. A regex cannot be written. A matching `radixPrefix` follows it: `-$0xff`. A RegExp prefix only matches at the start of the string.
+    A string, array of strings, or regex to detect/expect as a prefix during parsing, before or after the sign. From an array, the longest matching entry is read: with `['C', 'C$']`, `'C$5'` is 5. When formatting, a string prefix (or the first entry of an array) is written after the sign: `-$5`. A regex cannot be written. A matching `radixPrefix` follows it: `-$0xff`. A RegExp prefix only matches at the start of the string.
 *   `unit: MatchUnit = /[\w°]+[^\s\-*+]*/` (Default regex)
     Specifies the expected unit during parsing, or the unit string to append during formatting. Can be a string, array of strings, regex, or boolean. See `MatchUnit` type. With `metric`, a string or array `unit` takes priority over prefixes: with `unit: 'm'`, `'5m'` is 5 and `'5mm'` is 0.005. When formatting, an array writes its first string entry, and a RegExp writes nothing. Spaces around a string unit are written when formatting and optional when parsing: `unit: ' kg'` writes `'5 kg'` and reads `'5 kg'` or `'5kg'`.
 *   `positive: string = ''`

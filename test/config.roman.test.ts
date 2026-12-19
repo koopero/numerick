@@ -80,6 +80,15 @@ describe("roman", () => {
   })
 
   describe("parsing", () => {
+    test("NaN is not N (nulla) and round-trips", () => {
+      expect(stringToNumber("NaN", roman)).toBeNaN()
+      expect(stringToNumber(numberToString(NaN, roman), roman)).toBeNaN()
+      expect(stringToNumber("NaN", { ...roman, nanValue: -1 })).toBe(-1)
+      expect(stringToNumber("Nope", { ...roman, nanString: "Nope" })).toBeNaN()
+      // N alone is still zero
+      expect(stringToNumber("N", roman)).toBe(0)
+    })
+
     test("standard, additive and lenient forms", () => {
       expect(stringToNumber("MCMXCIV", roman)).toBe(1994)
       expect(stringToNumber("IIII", roman)).toBe(4)

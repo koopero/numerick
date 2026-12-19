@@ -141,6 +141,41 @@ describe("round-trip: stringToNumber(numberToString(x)) ≈ x", () => {
     expect(numberToString(-0.5, { ...config, fractions: true })).toBe("-$1/2")
   })
 
+  test("in a prefix list, the longest match wins and only one is read", () => {
+    expect(stringToNumber("C$5", { prefix: ["C", "C$"] })).toBe(5)
+    expect(parseValue("C$5", { prefix: ["C", "C$"] }).prefix).toBe("C$")
+    expect(stringToNumber("C5", { prefix: ["C", "C$"] })).toBe(5)
+    expect(parseValue("$$5", { prefix: ["$"] }).remainder).toBe("$5")
+    expect(stringToNumber("5", { prefix: ["", "$"] })).toBe(5)
+    // Formatting still writes the first entry
+    expect(numberToString(5, { prefix: ["C", "C$"] })).toBe("C5")
+  })
+
+  test("negative values that round to zero are unsigned, like -0", () => {
+    expect(numberToString(-0.00001)).toBe("0")
+    expect(numberToString(-0.004, { precision: 2 })).toBe("0.0")
+    expect(numberToString(-0.4, { precision: 0 })).toBe("0")
+    expect(numberToString(-0.00001, { positive: "+" })).toBe("+0")
+    expect(numberToString(-0.00001, { signZero: true })).toBe("-0")
+    expect(numberToString(-0.4, { precision: 0, padStart: true, length: 4 })).toBe("   0")
+    expect(numberToString(-0.4, { precision: 0, padStart: true, padZero: true, length: 4 })).toBe("0000")
+    // Values that do not round to zero keep their sign
+    expect(numberToString(-0.0001)).toBe("-0.0001")
+    expect(numberToString(-0.6, { precision: 0 })).toBe("-1")
+    expect(numberToString(-Infinity)).toBe("-Infinity")
+  })
+
+  test("inputs that are not numbers or strings are nanValue", () => {
+    expect(stringToNumber(null as unknown as string, { nanValue: 0 })).toBe(0)
+    expect(stringToNumber(undefined as unknown as string, { nanValue: 0 })).toBe(0)
+    expect(stringToNumber({} as unknown as string, { nanValue: 0 })).toBe(0)
+    expect(stringToNumber(NaN as unknown as string, { nanValue: 0 })).toBe(0)
+    expect(stringToNumber(5 as unknown as string, { nanValue: 0 })).toBe(5)
+    expect(stringToNumber(null as unknown as string)).toBeNaN()
+    expect(parseValue(5)).toEqual({ prefix: "", value: 5, unit: "", metric: "", remainder: "" })
+    expect("error" in parseValue(5)).toBe(false)
+  })
+
   test("negative numbers with a radix prefix round-trip", () => {
     const config = { radix: 16, radixPrefix: { "0x": 16 } }
     expect(numberToString(-255, config)).toBe("-0xff")
