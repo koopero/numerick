@@ -643,6 +643,64 @@ parseValue('Mix it up', { roman: true }).value == 1009;
 stringToNumber('dim', { roman: true }) == 1499;
 ```
 
+## Subverting the Scales
+
+`metricScale` and `romanScale` are plain objects, so any table of symbols and values will do. (The built-in scales are frozen; copy one to change it.)
+
+A metric scale picks the largest symbol that fits, then writes the rest as a decimal:
+
+```javascript
+// Durations
+const time = { metric: true, metricScale: { d: 86400, h: 3600, min: 60, s: 1 } };
+numberToString(5400, time) == '1.5h';
+numberToString(90, time) == '1.5min';
+numberToString(172800, time) == '2d';
+stringToNumber('90min', time) == 5400;
+
+// Lakh and crore, with Indian digit grouping
+const indian = { metric: true, metricScale: { cr: 1e7, L: 1e5, k: 1e3, '': 1 } };
+numberToString(15000000, indian) == '1.5cr';
+numberToString(250000, indian) == '2.5L';
+stringToNumber('3L', indian) == 300000;
+numberToString(1234567, { separator: ',', separateDigits: [3, 2] }) == '12,34,567';
+
+// Dozens and grosses
+const dozens = { metric: true, metricScale: { gross: 144, dozen: 12, '': 1 } };
+numberToString(18, dozens) == '1.5dozen';
+numberToString(288, dozens) == '2gross';
+stringToNumber('2 dozen', dozens) == 24;
+```
+
+A Roman scale writes symbols greedily, largest first, and parsing subtracts a smaller symbol before a larger one:
+
+```javascript
+// Tally marks (no symbol for zero, so 0 formats as NaN)
+const tally = { roman: true, romanScale: { '卌': 5, '|': 1 } };
+numberToString(12, tally) == '卌卌||';
+stringToNumber('卌卌||', tally) == 12;
+
+// Egyptian hieroglyphs: purely additive
+const egyptian = { roman: true, romanScale: { '𓆼': 1000, '𓍢': 100, '𓎆': 10, '𓏺': 1 } };
+numberToString(2026, egyptian) == '𓆼𓆼𓎆𓎆𓏺𓏺𓏺𓏺𓏺𓏺';
+stringToNumber('𓆼𓆼𓎆𓎆𓏺𓏺𓏺𓏺𓏺𓏺', egyptian) == 2026;
+
+// Making change: greedy formatting with US coins (in cents)
+const coins = { roman: true, romanScale: { Q: 25, D: 10, N: 5, P: 1 } };
+numberToString(37, coins) == 'QDPP';
+numberToString(99, coins) == 'QQQDDPPPP';
+
+// Lazy Roman, where 1999 is MIM (lenient parsing already reads it)
+const lazy = { roman: true, romanScale: { ...Roman.ScaleStandard, IM: 999, IC: 99 } };
+numberToString(1999, lazy) == 'MIM';
+numberToString(99, lazy) == 'IC';
+stringToNumber('MIM', { roman: true }) == 1999;
+
+// Counting on fingers, with a fist for zero
+const hands = { roman: true, romanScale: { '🖐': 5, '☝': 1, '👊': 0 } };
+numberToString(7, hands) == '🖐☝☝';
+numberToString(0, hands) == '👊';
+```
+
 ## Cross-Radix Fractions 🔥
 
 Each part of a fraction goes through the full number parser, so each can have its own radix prefix:
