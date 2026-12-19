@@ -62,188 +62,6 @@ Number.isNaN(stringToNumber('invalid')) == true; // Returns NaN
 stringToNumber('invalid', { nanValue: 0 }) == 0; // Custom NaN value
 ```
 
-## Fractions - Advanced Numerical Mischief 🎪
-
-`numerick` supports advanced fraction parsing that integrates with the master number parser, enabling cross-radix fractions and custom charset mayhem.
-
-### Basic Fractions
-
-```javascript
-import { stringToNumber, numberToString } from 'numerick';
-
-// Basic fraction parsing
-stringToNumber('1/2', { fractions: true }) == 0.5;
-stringToNumber('3/4', { fractions: true }) == 0.75;
-stringToNumber('22/7', { fractions: true }) == 3.142857142857143; // π approximation
-
-// Mixed fractions
-stringToNumber('1 1/2', { fractions: true }) == 1.5;
-stringToNumber('2 3/4', { fractions: true }) == 2.75;
-
-// Fraction formatting (quantizes decimals to nearest fractions)
-numberToString(0.5, { fractions: true }) == '1/2';
-numberToString(0.75, { fractions: true }) == '3/4';
-numberToString(1.333, { fractions: true }) == '1 1/3';
-```
-
-### Cross-Radix Fractions (Maximum Mischief Mode 🔥)
-
-The real magic happens when fractions meet radix prefixes - each component can be in a different base!
-
-```javascript
-// Hex numerator, binary denominator
-stringToNumber('0xf/0b11', { fractions: true }) == 5; // 15/3 = 5
-
-// Decimal numerator, hex denominator  
-stringToNumber('1/0x10', { fractions: true }) == 0.0625; // 1/16 = 0.0625
-
-// Octal numerator, binary denominator
-stringToNumber('0o77/0b1000', { fractions: true }) == 7.875; // 63/8 = 7.875
-
-// Mixed fractions with radix prefixes
-stringToNumber('0xf 1/0b11', { fractions: true }) == 15.333333; // 15 + 1/3
-stringToNumber('0b1010 0o1/0x8', { fractions: true }) == 10.125; // 10 + 1/8
-```
-
-### Custom Charset Fractions
-
-Combine fractions with custom character sets for ultimate numerical chaos:
-
-```javascript
-// ABC charset fractions (A=0, B=1, C=2)
-stringToNumber('C/B', { fractions: true, charset: 'ABC' }) == 2; // C/B = 2/1
-stringToNumber('A B/C', { fractions: true, charset: 'ABC' }) == 0.5; // 0 + 1/2
-
-// Mixed base shenanigans
-const binaryABC = { fractions: true, charset: 'AB', radix: 2 };
-stringToNumber('B/BA', binaryABC) == 0.5; // B/BA = 1/2 in binary
-
-// Format back to custom charset
-numberToString(0.5, { fractions: true, charset: 'XY', radix: 2 }) == 'Y/YX'; // 1/10₂ in XY charset
-```
-
-### Creative "Encryption" Examples 🚀
-
-For the truly mischievous, use creative character sets to obfuscate numbers:
-
-```javascript
-// ASCII art binary system
-const asciiConfig = { 
-  fractions: true, 
-  charset: '.#', // .=0, #=1 
-  radix: 2 
-};
-
-stringToNumber('#/.#', asciiConfig) == 1; // # = 1, .# = 01₂ = 1, so 1/1 = 1
-
-// Musical note system (base 7)
-const musicConfig = { 
-  fractions: true, 
-  charset: 'ABCDEFG', // Musical notes
-  radix: 7 
-};
-
-stringToNumber('D/C', musicConfig) == 1.5; // D=3, C=2, so 3/2 = 1.5
-
-// Card suit system (base 4)
-const cardConfig = { 
-  fractions: true, 
-  charset: '♠♥♦♣', // Spades, Hearts, Diamonds, Clubs
-  radix: 4 
-};
-
-stringToNumber('♦ ♥/♣', cardConfig) == 2.3333333333333335; // ♦=2, ♥=1, ♣=3, so 2 + 1/3
-
-// Dice system (base 6)
-const diceConfig = { 
-  fractions: true, 
-  charset: '⚀⚁⚂⚃⚄⚅', // Dice faces as digits 0-5
-  radix: 6 
-};
-
-stringToNumber('⚃/⚁', diceConfig) == 3; // ⚃=3, ⚁=1, so 3/1 = 3
-
-// Roman-ish system with symbols
-const romanConfig = { 
-  fractions: true, 
-  charset: 'IVXLCDM', // Roman-inspired base 7
-  radix: 7 
-};
-
-stringToNumber('X/V', romanConfig) == 2; // X=2, V=1, so 2/1 = 2
-```
-
-### Weird Radix "Encryption"
-
-Use unusual radix bases to obfuscate numbers:
-
-```javascript
-// Base 3 with custom charset (ternary mysticism)
-const ternaryConfig = { 
-  fractions: true, 
-  charset: 'ΑΒΓ', // Greek letters for ternary
-  radix: 3 
-};
-
-stringToNumber('ΓΑ/ΒΑ', ternaryConfig) == 2; // 20₃ / 10₃ = 6/3 = 2
-
-// Base 7 with symbols
-const luckyConfig = { 
-  fractions: true, 
-  charset: '@#$%^&*', // Symbol-based base 7
-  radix: 7 
-};
-
-stringToNumber('$@/^', luckyConfig) == 3.5; // 20₇ / 4₇ = 14/4 = 3.5
-
-// Base 36 with alphanumeric chaos
-const alphaConfig = { 
-  fractions: true, 
-  radix: 36 // Uses 0-9, a-z
-};
-
-stringToNumber('zz/10', alphaConfig) == 35.97222222222222; // zz₃₆/10₃₆ = 1295/36
-
-// Pentagon base with NATO alphabet
-const natoConfig = { 
-  fractions: true, 
-  charset: 'ABCDE', // Simple NATO subset
-  radix: 5 
-};
-
-stringToNumber('ED/B', natoConfig) == 23; // 43₅ / 1₅ = 23
-
-// DNA base (A, T, G, C)
-const dnaConfig = { 
-  fractions: true, 
-  charset: 'ATGC', // DNA nucleotides
-  radix: 4 
-};
-
-stringToNumber('GC/AT', dnaConfig) == 11; // GC₄ / AT₄ = 2×4+3 / 0×4+1 = 11/1 = 11
-```
-
-### Advanced Configuration
-
-```javascript
-// Control fraction approximation
-const preciseConfig = {
-  fractions: true,
-  fractionDenominators: [2, 3, 4, 5, 8, 16, 32, 64], // Allowed denominators
-  fractionTolerance: 0.001, // Within 0.1% of the value
-  fractionMixed: true, // "1 1/2" rather than "3/2"
-  fractionSeparator: '/', // Can be changed to ':' or other separator
-};
-
-numberToString(3.14159, preciseConfig) == '3 9/64'; // Closest fraction approximation
-numberToString(0.6666, preciseConfig) == '2/3'; // Within tolerance
-numberToString(1.5, { fractions: true, fractionMixed: false }) == '3/2'; // Improper
-numberToString(0.01, { fractions: true }) == '0.01'; // No fraction within 1% of 0.01
-
-// Custom separator
-numberToString(0.5, { fractions: true, fractionSeparator: ':' }) == '1:2';
-```
-
 ## Formatting Numbers to Strings
 
 ```javascript
@@ -577,6 +395,188 @@ Configuration options can be passed to most functions to control parsing and for
 
 *   `MatchCharacter = boolean | string | RegExp | Array<string | RegExp>`
 *   `MatchUnit = boolean | string | Array<string> | RegExp | Array<MatchUnit>`
+
+# Fractions - Advanced Numerical Mischief 🎪
+
+`numerick` supports advanced fraction parsing that integrates with the master number parser, enabling cross-radix fractions and custom charset mayhem.
+
+## Basic Fractions
+
+```javascript
+import { stringToNumber, numberToString } from 'numerick';
+
+// Basic fraction parsing
+stringToNumber('1/2', { fractions: true }) == 0.5;
+stringToNumber('3/4', { fractions: true }) == 0.75;
+stringToNumber('22/7', { fractions: true }) == 3.142857142857143; // π approximation
+
+// Mixed fractions
+stringToNumber('1 1/2', { fractions: true }) == 1.5;
+stringToNumber('2 3/4', { fractions: true }) == 2.75;
+
+// Fraction formatting (quantizes decimals to nearest fractions)
+numberToString(0.5, { fractions: true }) == '1/2';
+numberToString(0.75, { fractions: true }) == '3/4';
+numberToString(1.333, { fractions: true }) == '1 1/3';
+```
+
+## Cross-Radix Fractions (Maximum Mischief Mode 🔥)
+
+The real magic happens when fractions meet radix prefixes - each component can be in a different base!
+
+```javascript
+// Hex numerator, binary denominator
+stringToNumber('0xf/0b11', { fractions: true }) == 5; // 15/3 = 5
+
+// Decimal numerator, hex denominator  
+stringToNumber('1/0x10', { fractions: true }) == 0.0625; // 1/16 = 0.0625
+
+// Octal numerator, binary denominator
+stringToNumber('0o77/0b1000', { fractions: true }) == 7.875; // 63/8 = 7.875
+
+// Mixed fractions with radix prefixes
+stringToNumber('0xf 1/0b11', { fractions: true }) == 15.333333; // 15 + 1/3
+stringToNumber('0b1010 0o1/0x8', { fractions: true }) == 10.125; // 10 + 1/8
+```
+
+## Custom Charset Fractions
+
+Combine fractions with custom character sets for ultimate numerical chaos:
+
+```javascript
+// ABC charset fractions (A=0, B=1, C=2)
+stringToNumber('C/B', { fractions: true, charset: 'ABC' }) == 2; // C/B = 2/1
+stringToNumber('A B/C', { fractions: true, charset: 'ABC' }) == 0.5; // 0 + 1/2
+
+// Mixed base shenanigans
+const binaryABC = { fractions: true, charset: 'AB', radix: 2 };
+stringToNumber('B/BA', binaryABC) == 0.5; // B/BA = 1/2 in binary
+
+// Format back to custom charset
+numberToString(0.5, { fractions: true, charset: 'XY', radix: 2 }) == 'Y/YX'; // 1/10₂ in XY charset
+```
+
+## Creative "Encryption" Examples 🚀
+
+For the truly mischievous, use creative character sets to obfuscate numbers:
+
+```javascript
+// ASCII art binary system
+const asciiConfig = { 
+  fractions: true, 
+  charset: '.#', // .=0, #=1 
+  radix: 2 
+};
+
+stringToNumber('#/.#', asciiConfig) == 1; // # = 1, .# = 01₂ = 1, so 1/1 = 1
+
+// Musical note system (base 7)
+const musicConfig = { 
+  fractions: true, 
+  charset: 'ABCDEFG', // Musical notes
+  radix: 7 
+};
+
+stringToNumber('D/C', musicConfig) == 1.5; // D=3, C=2, so 3/2 = 1.5
+
+// Card suit system (base 4)
+const cardConfig = { 
+  fractions: true, 
+  charset: '♠♥♦♣', // Spades, Hearts, Diamonds, Clubs
+  radix: 4 
+};
+
+stringToNumber('♦ ♥/♣', cardConfig) == 2.3333333333333335; // ♦=2, ♥=1, ♣=3, so 2 + 1/3
+
+// Dice system (base 6)
+const diceConfig = { 
+  fractions: true, 
+  charset: '⚀⚁⚂⚃⚄⚅', // Dice faces as digits 0-5
+  radix: 6 
+};
+
+stringToNumber('⚃/⚁', diceConfig) == 3; // ⚃=3, ⚁=1, so 3/1 = 3
+
+// Roman-ish system with symbols
+const romanConfig = { 
+  fractions: true, 
+  charset: 'IVXLCDM', // Roman-inspired base 7
+  radix: 7 
+};
+
+stringToNumber('X/V', romanConfig) == 2; // X=2, V=1, so 2/1 = 2
+```
+
+## Weird Radix "Encryption"
+
+Use unusual radix bases to obfuscate numbers:
+
+```javascript
+// Base 3 with custom charset (ternary mysticism)
+const ternaryConfig = { 
+  fractions: true, 
+  charset: 'ΑΒΓ', // Greek letters for ternary
+  radix: 3 
+};
+
+stringToNumber('ΓΑ/ΒΑ', ternaryConfig) == 2; // 20₃ / 10₃ = 6/3 = 2
+
+// Base 7 with symbols
+const luckyConfig = { 
+  fractions: true, 
+  charset: '@#$%^&*', // Symbol-based base 7
+  radix: 7 
+};
+
+stringToNumber('$@/^', luckyConfig) == 3.5; // 20₇ / 4₇ = 14/4 = 3.5
+
+// Base 36 with alphanumeric chaos
+const alphaConfig = { 
+  fractions: true, 
+  radix: 36 // Uses 0-9, a-z
+};
+
+stringToNumber('zz/10', alphaConfig) == 35.97222222222222; // zz₃₆/10₃₆ = 1295/36
+
+// Pentagon base with NATO alphabet
+const natoConfig = { 
+  fractions: true, 
+  charset: 'ABCDE', // Simple NATO subset
+  radix: 5 
+};
+
+stringToNumber('ED/B', natoConfig) == 23; // 43₅ / 1₅ = 23
+
+// DNA base (A, T, G, C)
+const dnaConfig = { 
+  fractions: true, 
+  charset: 'ATGC', // DNA nucleotides
+  radix: 4 
+};
+
+stringToNumber('GC/AT', dnaConfig) == 11; // GC₄ / AT₄ = 2×4+3 / 0×4+1 = 11/1 = 11
+```
+
+## Advanced Configuration
+
+```javascript
+// Control fraction approximation
+const preciseConfig = {
+  fractions: true,
+  fractionDenominators: [2, 3, 4, 5, 8, 16, 32, 64], // Allowed denominators
+  fractionTolerance: 0.001, // Within 0.1% of the value
+  fractionMixed: true, // "1 1/2" rather than "3/2"
+  fractionSeparator: '/', // Can be changed to ':' or other separator
+};
+
+numberToString(3.14159, preciseConfig) == '3 9/64'; // Closest fraction approximation
+numberToString(0.6666, preciseConfig) == '2/3'; // Within tolerance
+numberToString(1.5, { fractions: true, fractionMixed: false }) == '3/2'; // Improper
+numberToString(0.01, { fractions: true }) == '0.01'; // No fraction within 1% of 0.01
+
+// Custom separator
+numberToString(0.5, { fractions: true, fractionSeparator: ':' }) == '1:2';
+```
 
 ---
 
