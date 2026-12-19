@@ -16,7 +16,11 @@ function unitConfigToString(unitConfig: MatchUnit) {
   return ""
 }
 
-export function numberFormat(num: number, config: NumerickConfig = {}) {
+export function numberFormat(num: number, config: NumerickConfig = {}): string[] {
+  return formatParts(num, config, false)
+}
+
+function formatParts(num: number, config: NumerickConfig, carried: boolean): string[] {
   const {
     radix = Config.radix,
     radixPrefix = false,
@@ -62,6 +66,8 @@ export function numberFormat(num: number, config: NumerickConfig = {}) {
   let resultFraction = ""
   let resultMultiplier = ""
   let resultExponent = ""
+  // Scale removed by metric or scientific notation, to undo after rounding
+  let multiplier = 1
 
   const sign = num < 0 || (signZero && isNegativeZero(num)) ? -1 : 1
   resultSign =
@@ -127,7 +133,8 @@ export function numberFormat(num: number, config: NumerickConfig = {}) {
         if (scientificMax) exponentNum = Math.min(scientificMax, exponentNum)
 
         const exponent = floor(log10(exponentNum))
-        num /= pow(10, exponent)
+        multiplier = pow(10, exponent)
+        num /= multiplier
         resultMultiplier = scientificString
         resultExponent = exponent >= 0 ? "+" + exponent : String(exponent)
       } else {
@@ -144,6 +151,7 @@ export function numberFormat(num: number, config: NumerickConfig = {}) {
           num >= metricMult * metricFudge
         ) {
           num /= metricMult
+          multiplier = metricMult
           metricStr = prefix
           break
         }
@@ -161,20 +169,6 @@ export function numberFormat(num: number, config: NumerickConfig = {}) {
     resultFract = split[1] || ""
   }
 
-  if (separator) {
-    resultWhole = formatNumberWithDigitGroups(
-      resultWhole,
-      separator,
-      separateDigits
-    )
-  }
-
-  if (charset) {
-    resultWhole = applyCharset(resultWhole, charsetStandard, charset)
-    resultFract = applyCharset(resultFract, charsetStandard, charset)
-  }
-
-
   if ( isObject(radixPrefix) ) {
     for (const prefix in radixPrefix as { [key: string]: number }) {
       if ( radixPrefix[prefix] === radix ) {
@@ -190,27 +184,66 @@ export function numberFormat(num: number, config: NumerickConfig = {}) {
     pointPicked = unit
     unit = ""
   }
-  
 
-  let lengthSoFar =
-    0 +
+  const decorateWhole = (whole: string) => {
+    if (separator) whole = formatNumberWithDigitGroups(whole, separator, separateDigits)
+    if (charset) whole = applyCharset(whole, charsetStandard, charset)
+    return whole
+  }
+
+  const fixedLength =
     resultPrefix.length +
     resultSign.length +
     resultNaN.length +
-    resultWhole.length +
-    resultPoint.length +
     resultMultiplier.length +
     resultExponent.length +
     unit.length
 
-  const digitBudget =
+  // Characters available for the point and fractional digits
+  const digitBudgetFor = (whole: string) =>
     precision == 0
       ? 0
       : precision == 1
         ? length
-          ? length - lengthSoFar
+          ? length - fixedLength - decorateWhole(whole).length
           : precisionMax
         : precision
+  const fractionDigitsFor = (budget: number) =>
+    budget > pointPicked.length ? Math.floor(budget - pointPicked.length) : 0
+
+  let digitBudget = digitBudgetFor(resultWhole)
+
+  // Round the digits as written, like Intl.NumberFormat (half away from
+  // zero). Exponential output from toString ("1e+21") is left alone.
+  if (radix != 10 || !/e/.test(numberStrOf(resultWhole, resultFract))) {
+    let [whole, fract] = roundDigits(resultWhole, resultFract, fractionDigitsFor(digitBudget), radix)
+
+    if (whole.length > resultWhole.length) {
+      // Rounding carried into a new digit (9.99 -> 10.0). With metric or
+      // scientific notation that can change the prefix or exponent, so
+      // format the rounded value from scratch.
+      if ((metric || scientific) && radix == 10 && !carried) {
+        const rounded = parseFloat(numberStrOf(whole, fract)) * multiplier
+        return formatParts(sign * rounded, config, true)
+      }
+      // A longer whole part can leave less room for the fraction
+      const budget = digitBudgetFor(whole)
+      if (budget != digitBudget) {
+        digitBudget = budget
+        ;[whole, fract] = roundDigits(resultWhole, resultFract, fractionDigitsFor(digitBudget), radix)
+      }
+    }
+
+    resultWhole = whole
+    resultFract = fract
+    // Adaptive precision does not show trailing zeros
+    if (precision == 1) resultFract = resultFract.replace(/0+$/, "")
+  }
+
+  resultWhole = decorateWhole(resultWhole)
+  if (charset) resultFract = applyCharset(resultFract, charsetStandard, charset)
+
+  let lengthSoFar = fixedLength + resultWhole.length
 
   if (digitBudget > pointPicked.length) {
     if (padZero && !padStart) {
@@ -224,7 +257,7 @@ export function numberFormat(num: number, config: NumerickConfig = {}) {
         resultFract += zeroString
       }
     }
-    resultFract = resultFract.substring(0, digitBudget - pointPicked.length)
+    resultFract = resultFract.substring(0, fractionDigitsFor(digitBudget))
     if (resultFract) resultPoint = pointPicked
   } else {
     resultFract = ""
@@ -287,6 +320,42 @@ function formatNumberWithDigitGroups(
 }
 
 
+function numberStrOf(whole: string, fract: string) {
+  return fract ? `${whole}.${fract}` : whole
+}
 
+/**
+ * Rounds a non-negative number, given as whole and fractional digit strings
+ * in `radix`, to `digits` fractional digits, half away from zero.
+ */
+export function roundDigits(whole: string, fract: string, digits: number, radix: number): [string, string] {
+  if (fract.length <= digits) return [whole, fract]
 
+  const rest = fract.substring(digits)
+  let roundUp: boolean
+  if (radix % 2 == 0) {
+    // In an even radix the first dropped digit decides exactly
+    roundUp = parseInt(rest[0], radix) * 2 >= radix
+  } else {
+    let value = 0
+    for (let i = rest.length - 1; i >= 0; i--) value = (value + parseInt(rest[i], radix)) / radix
+    roundUp = value >= 0.5
+  }
 
+  const kept = (whole + fract.substring(0, digits)).split("")
+  if (roundUp) {
+    let i = kept.length - 1
+    for (; i >= 0; i--) {
+      const digit = parseInt(kept[i], radix) + 1
+      if (digit < radix) {
+        kept[i] = digit.toString(radix)
+        break
+      }
+      kept[i] = "0"
+    }
+    if (i < 0) kept.unshift("1")
+  }
+
+  const wholeDigits = kept.length - digits
+  return [kept.slice(0, wholeDigits).join(""), kept.slice(wholeDigits).join("")]
+}

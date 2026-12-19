@@ -8,7 +8,7 @@ describe("config.padString", () => {
     length: 8,
   }
   test("numberToString", () => {
-    expect(numberToString(123.45, config)).toBe("___123.4")
+    expect(numberToString(123.45, config)).toBe("___123.5")
   })
   test("stringToNumber", () => {
     expect(stringToNumber("___123.45", config)).toBe(123.45)

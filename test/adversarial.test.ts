@@ -273,9 +273,77 @@ describe("formatting", () => {
     expect(stringToNumber(numberToString(0.00000123))).toBeGreaterThan(0)
   })
 
-  test.failing("floating-point noise does not truncate the visible digit (0.7 * 3 is 2.1)", () => {
-    // 0.7 * 3 === 2.0999999999999996, so truncation shows "2.0"
+  test("floating-point noise does not truncate the visible digit (0.7 * 3 is 2.1)", () => {
+    // 0.7 * 3 === 2.0999999999999996
     expect(numberToString(0.7 * 3, { precision: 2 })).toBe("2.1")
+  })
+
+  describe("precision rounds like Intl.NumberFormat", () => {
+    test("rounds the shortest decimal form, half away from zero", () => {
+      expect(numberToString(12.3456, { precision: 4 })).toBe("12.346")
+      expect(numberToString(2.675, { precision: 3 })).toBe("2.68") // toFixed gives 2.67
+      expect(numberToString(1.005, { precision: 3 })).toBe("1.01") // toFixed gives 1.00
+      expect(numberToString(1.45, { precision: 2 })).toBe("1.5")
+      expect(numberToString(2.5, { precision: 0 })).toBe("3")
+      expect(numberToString(-2.5, { precision: 0 })).toBe("-3")
+      expect(numberToString(0.5, { precision: 0 })).toBe("1")
+      expect(numberToString(0.4, { precision: 0 })).toBe("0")
+    })
+
+    test("matches Intl.NumberFormat across many values", () => {
+      const random = mulberry32(42)
+      for (let i = 0; i < 2000; i++) {
+        const digits = Math.floor(random() * 6)
+        const value = Math.round((random() - 0.5) * 2e6 * 10 ** digits * 10) / (10 ** digits * 10)
+        const intl = new Intl.NumberFormat("en-US", {
+          minimumFractionDigits: digits,
+          maximumFractionDigits: digits,
+          useGrouping: false,
+        }).format(value)
+        expect(`${value}: ${numberToString(value, { precision: digits ? digits + 1 : 0 })}`).toBe(
+          `${value}: ${digits ? intl : intl.replace(/^-0$/, "0")}`
+        )
+      }
+    })
+
+    test("carries into the whole part", () => {
+      expect(numberToString(9.99995)).toBe("10")
+      expect(numberToString(0.99999)).toBe("1")
+      expect(numberToString(-9.99999, { precision: 3 })).toBe("-10.00")
+      expect(numberToString(99.96, { separator: ",", precision: 2 })).toBe("100.0")
+      expect(numberToString(999.96, { separator: ",", precision: 2 })).toBe("1,000.0")
+    })
+
+    test("adaptive precision drops trailing zeros left by rounding", () => {
+      expect(numberToString(1.99999)).toBe("2")
+      expect(numberToString(1.50001)).toBe("1.5")
+    })
+
+    test("a carry re-picks the metric prefix", () => {
+      expect(numberToString(999999.99, { metric: true })).toBe("1M")
+      expect(numberToString(999.99999, { metric: true })).toBe("1k")
+      expect(numberToString(-999999.99, { metric: true })).toBe("-1M")
+      expect(numberToString(999499, { metric: true })).toBe("999.499k")
+    })
+
+    test("a carry re-picks the scientific exponent", () => {
+      expect(numberToString(999.99999, { scientific: true })).toBe("1e+3")
+      expect(numberToString(9.99999, { scientific: true })).toBe("1e+1")
+    })
+
+    test("a carry with length stays within the length", () => {
+      // 9.996 has room for 2 fractional digits in 4 characters; after the carry only 1
+      expect(numberToString(9.996, { length: 4 })).toBe("10")
+      expect(numberToString(9.996, { length: 4, padStart: true })).toBe("  10")
+      expect(numberToString(9.9951, { length: 5 })).toBe("9.995")
+    })
+
+    test("rounds in other radixes", () => {
+      expect(numberToString(0.5, { radix: 2, precision: 0 })).toBe("1")
+      expect(numberToString(255.9, { radix: 16, precision: 0 })).toBe("100")
+      expect(numberToString(0.5, { radix: 3, precision: 2 })).toBe("0.2") // 0.1111…₃ rounds up
+      expect(numberToString(1 / 3, { radix: 3, precision: 2 })).toBe("0.1")
+    })
   })
 
   test.failing("invalid radix is handled like parsing does (NaN), not thrown", () => {
@@ -298,7 +366,6 @@ describe("formatting", () => {
     expect(numberToString(0.0001, { scientific: true })).toBe("1e-4")
   })
 
-  test.todo("should precision round instead of truncate? (documented as truncating; 2.0999… → '2.0')")
   test.todo("should non-integer or negative precision be rejected? (precision: -1 and 1.5 both act like 0)")
 })
 

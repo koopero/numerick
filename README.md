@@ -260,10 +260,12 @@ numberToString(1000000, { separator: ',' }) == '1,000,000';
 numberToString(10000000, { separator: ',', separateDigits: [3, 2] }) == '1,00,00,000'; // Indian numbering system
 
 // Precision
-numberToString(12.3456, { precision: 4 }) == '12.345'; // precision - 1 fractional digits, truncated (not rounded)
+numberToString(12.3456, { precision: 4 }) == '12.346'; // precision - 1 fractional digits, rounded
 numberToString(12.3456, { precision: 6 }) == '12.34560'; // Padded with zeros
 numberToString(12345, { precision: 3 }) == '12345.00';
 numberToString(12.3456, { precision: 0 }) == '12'; // No fractional digits
+numberToString(2.675, { precision: 3 }) == '2.68'; // Rounds the digits you see, like Intl.NumberFormat
+numberToString(999999.99, { metric: true }) == '1M'; // Rounding can carry into the next prefix
 
 // Units
 numberToString(50, { unit: 'kg' }) == '50kg';
@@ -485,10 +487,10 @@ Configuration options can be passed to most functions to control parsing and for
 ## Precision & Rounding (Formatting)
 
 *   `precision: number = 1` (Default)
-    Controls how many characters are spent on the decimal point and fractional digits. Extra digits are truncated, not rounded.
-    *   `0`: No fractional part: `12.3456` → `"12"`.
-    *   `1`: Adaptive. With `length` set, uses whatever room is left after the rest of the string; otherwise uses `precisionMax`. Trailing zeros are not added.
-    *   `>1`: Exactly `precision - 1` fractional digits, padded with zeros: `{ precision: 4 }` formats `12.3456` as `"12.345"` and `1.1` as `"1.100"`.
+    Controls how many characters are spent on the decimal point and fractional digits. Extra digits are rounded like `Intl.NumberFormat`: the shortest decimal form of the number (what `String(n)` shows) is rounded half away from zero, so `2.675` becomes `2.68` (`toFixed` gives `2.67`). If rounding carries into a new digit, the metric prefix or scientific exponent is chosen again, so `999999.99` with `metric: true` formats as `1M`.
+    *   `0`: No fractional part: `12.5` → `"13"`.
+    *   `1`: Adaptive. With `length` set, uses whatever room is left after the rest of the string; otherwise uses `precisionMax`. Trailing zeros are dropped: `1.99999` → `"2"`.
+    *   `>1`: Exactly `precision - 1` fractional digits, padded with zeros: `{ precision: 4 }` formats `12.3456` as `"12.346"` and `1.1` as `"1.100"`.
 *   `precisionMax: number = 5` (Default)
     The budget used when `precision: 1` and no `length` is set. Like `precision`, it counts the decimal point, so the default shows up to 4 fractional digits.
 

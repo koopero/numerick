@@ -4,7 +4,7 @@ import { numberToString } from "../src"
 describe("config.precision", () => {
   test("default to 4 digits", () => {
     const config = { precision: 1 }
-    expect(numberToString(1.23456789, config)).toBe("1.2345")
+    expect(numberToString(1.23456789, config)).toBe("1.2346")
   })
 
   test("zero for no digits", () => {
@@ -22,6 +22,6 @@ describe("config.precision", () => {
 describe("config.precisionMax", () => {
   test("show many digits", () => {
     const config = { precisionMax: 6 }
-    expect(numberToString(1.23456789, config)).toBe("1.23456")
+    expect(numberToString(1.23456789, config)).toBe("1.23457")
   })
 })
