@@ -1,15 +1,19 @@
 {
   "name": "numerick",
-  "version": "1.1.0",
+  "version": "1.0.0",
   "description": "Bidirectional conversion between inputs and numbers",
   "type": "commonjs",
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.cts",
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "sideEffects": false,
+  "engines": {
+    "node": ">=16"
+  },
   "scripts": {
     "test": "jest",
     "test-watch": "jest --watch",
