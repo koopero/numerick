@@ -91,14 +91,17 @@ describe("round-trip: stringToNumber(numberToString(x)) ≈ x", () => {
     expect(roundTripFailures(values, { fractions: true }, 1e-9)).toEqual([])
   })
 
-  test.failing("default, magnitudes up to 1e300 (exponent text is truncated)", () => {
-    // numberToString(1.5e300) === "1.5e+3", numberToString(1.234e25) === "1.234e"
+  test("default, magnitudes up to 1e300", () => {
     expect(roundTripFailures(randomNumbers(100, 15, 300), {})).toEqual([])
   })
 
-  test.failing("separator , with magnitudes >= 1e21 (separator lands inside the exponent)", () => {
-    // numberToString(1e21, { separator: "," }) === "1e,+21"
-    expect(numberToString(1e21, { separator: "," })).toBe("1e+21")
+  test("scientific, magnitudes 1e-300 … 1e300", () => {
+    const config = { scientific: true, scientificMax: 1e6 }
+    expect(roundTripFailures(randomNumbers(300, -300, 300, 5), config, 1e-3)).toEqual([])
+  })
+
+  test("separator , with magnitudes >= 1e21", () => {
+    expect(numberToString(1e21, { separator: "," })).toBe("1,000,000,000,000,000,000,000")
   })
 
   test.failing("comma decimal point (European style)", () => {
@@ -263,14 +266,22 @@ describe("formatting", () => {
     expect(JSON.stringify(config)).toBe(snapshot)
   })
 
-  test.failing("very large numbers keep their exponent", () => {
-    expect(numberToString(1.5e300)).toBe("1.5e+300")
-    expect(numberToString(Number.MAX_VALUE)).toMatch(/e\+308$/)
+  // Spec decision: without scientific: true, numbers are written in plain
+  // digits however large or small, like Intl.NumberFormat
+  test("very large numbers are written in plain digits", () => {
+    expect(numberToString(1.5e300)).toBe("15" + "0".repeat(299))
+    expect(numberToString(1.234e25)).toBe("12340000000000000000000000")
+    expect(numberToString(Number.MAX_VALUE)).toBe(
+      new Intl.NumberFormat("en-US", { useGrouping: false }).format(Number.MAX_VALUE)
+    )
+    expect(stringToNumber(numberToString(Number.MAX_VALUE))).toBe(Number.MAX_VALUE)
   })
 
-  test.failing("very small non-zero numbers do not collapse to zero", () => {
-    // numberToString(0.00000123) === "0.0000"
-    expect(stringToNumber(numberToString(0.00000123))).toBeGreaterThan(0)
+  test("very small numbers round like any other", () => {
+    expect(numberToString(0.00000123)).toBe("0")
+    expect(numberToString(1.2345e-7)).toBe("0")
+    expect(numberToString(1.2345e-7, { precision: 11 })).toBe("0.0000001235")
+    expect(numberToString(5e-324, { precision: 0 })).toBe("0")
   })
 
   test("floating-point noise does not truncate the visible digit (0.7 * 3 is 2.1)", () => {
@@ -327,8 +338,10 @@ describe("formatting", () => {
     })
 
     test("a carry re-picks the scientific exponent", () => {
-      expect(numberToString(999.99999, { scientific: true })).toBe("1e+3")
-      expect(numberToString(9.99999, { scientific: true })).toBe("1e+1")
+      expect(numberToString(999999.9, { scientific: true, scientificMax: 1000 })).toBe("1e+6")
+      expect(numberToString(0.0000999999, { scientific: true })).toBe("1e-4")
+      // A carry can also leave the scientific range
+      expect(numberToString(0.000999999, { scientific: true })).toBe("0.001")
     })
 
     test("a carry with length stays within the length", () => {
@@ -356,14 +369,13 @@ describe("formatting", () => {
     expect(numberToString(5, { charset: "ab" })).not.toBe("")
   })
 
-  test.failing("scientificMin: numbers above it are not forced into scientific notation", () => {
-    // README: "numbers smaller than this (in absolute value) will use scientific notation"
+  test("scientificMin: numbers above it are not forced into scientific notation", () => {
     expect(numberToString(123, { scientific: true })).toBe("123")
   })
 
-  test.failing("scientific mantissa is normalised to [1, 10)", () => {
-    // numberToString(0.0001, { scientific: true }) === "0.1e-3"
+  test("scientific mantissa is normalised to [1, 10)", () => {
     expect(numberToString(0.0001, { scientific: true })).toBe("1e-4")
+    expect(numberToString(0.00099, { scientific: true })).toBe("9.9e-4")
   })
 
   test.todo("should non-integer or negative precision be rejected? (precision: -1 and 1.5 both act like 0)")

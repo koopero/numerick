@@ -1,7 +1,7 @@
 import { MatchUnit, NumerickConfig } from "./types"
 import { Config } from "./config"
 import { ScaleFormat } from "./metric"
-import { isNegativeZero, log10, floor, pow, splitFractional, applyCharset, charsetStandard, isObject } from "./math"
+import { isNegativeZero, pow, splitFractional, applyCharset, charsetStandard, isObject } from "./math"
 import { quantizeToFraction, formatFraction } from "./fraction"
 
 function unitConfigToString(unitConfig: MatchUnit) {
@@ -68,6 +68,7 @@ function formatParts(num: number, config: NumerickConfig, carried: boolean): str
   let resultExponent = ""
   // Scale removed by metric or scientific notation, to undo after rounding
   let multiplier = 1
+  let scientificExponent: number | null = null
 
   const sign = num < 0 || (signZero && isNegativeZero(num)) ? -1 : 1
   resultSign =
@@ -126,21 +127,22 @@ function formatParts(num: number, config: NumerickConfig, carried: boolean): str
     resultNaN = infinityString
   } else {
     num *= sign
-    if (scientific) {
-      if (num) {
-        let exponentNum = num
-        exponentNum = Math.max(scientificMin, exponentNum)
-        if (scientificMax) exponentNum = Math.min(scientificMax, exponentNum)
+    // Scientific notation is used below scientificMin and, when set,
+    // above scientificMax. Zero is always written plainly.
+    const useScientific =
+      scientific &&
+      num !== 0 &&
+      (num < scientificMin || (scientificMax && num > scientificMax))
 
-        const exponent = floor(log10(exponentNum))
-        multiplier = pow(10, exponent)
-        num /= multiplier
-        resultMultiplier = scientificString
-        resultExponent = exponent >= 0 ? "+" + exponent : String(exponent)
-      } else {
-        resultMultiplier = scientificString
-        resultExponent = "+0"
-      }
+    if (useScientific) {
+      // toExponential gives an exact mantissa in [1, 10) and exponent
+      const [mantissa, exponentStr] = num.toExponential().split("e")
+      const exponent = parseInt(exponentStr)
+      multiplier = pow(10, exponent)
+      scientificExponent = exponent
+      num = parseFloat(mantissa)
+      resultMultiplier = scientificString
+      resultExponent = exponent >= 0 ? "+" + exponent : String(exponent)
     } else if (metric) {
       let metricStr = ""
       for (const prefix in metricScale) {
@@ -163,7 +165,7 @@ function formatParts(num: number, config: NumerickConfig, carried: boolean): str
       resultMultiplier = metricStr
     }
 
-    const numberStr = num.toString(radix)
+    const numberStr = radix == 10 ? plainDecimal(num) : num.toString(radix)
     const split = splitFractional(numberStr)
     resultWhole = split[0]
     resultFract = split[1] || ""
@@ -213,9 +215,8 @@ function formatParts(num: number, config: NumerickConfig, carried: boolean): str
 
   let digitBudget = digitBudgetFor(resultWhole)
 
-  // Round the digits as written, like Intl.NumberFormat (half away from
-  // zero). Exponential output from toString ("1e+21") is left alone.
-  if (radix != 10 || !/e/.test(numberStrOf(resultWhole, resultFract))) {
+  // Round the digits as written, like Intl.NumberFormat (half away from zero)
+  {
     let [whole, fract] = roundDigits(resultWhole, resultFract, fractionDigitsFor(digitBudget), radix)
 
     if (whole.length > resultWhole.length) {
@@ -223,7 +224,12 @@ function formatParts(num: number, config: NumerickConfig, carried: boolean): str
       // scientific notation that can change the prefix or exponent, so
       // format the rounded value from scratch.
       if ((metric || scientific) && radix == 10 && !carried) {
-        const rounded = parseFloat(numberStrOf(whole, fract)) * multiplier
+        // Rebuild scientific values from the decimal string so that
+        // 10 * 1e-5 does not come out just below 1e-4
+        const roundedStr = numberStrOf(whole, fract)
+        const rounded = scientificExponent === null
+          ? parseFloat(roundedStr) * multiplier
+          : parseFloat(`${roundedStr}e${scientificExponent}`)
         return formatParts(sign * rounded, config, true)
       }
       // A longer whole part can leave less room for the fraction
@@ -358,4 +364,22 @@ export function roundDigits(whole: string, fract: string, digits: number, radix:
 
   const wholeDigits = kept.length - digits
   return [kept.slice(0, wholeDigits).join(""), kept.slice(wholeDigits).join("")]
+}
+
+/**
+ * Writes a non-negative number in plain decimal digits, never exponential
+ * notation: 1.5e300 becomes "15" followed by 299 zeros.
+ */
+export function plainDecimal(value: number): string {
+  const str = String(value)
+  const e = str.indexOf("e")
+  if (e == -1) return str
+
+  const [whole, fract = ""] = str.substring(0, e).split(".")
+  const digits = whole + fract
+  const point = whole.length + parseInt(str.substring(e + 1))
+
+  if (point <= 0) return "0." + "0".repeat(-point) + digits
+  if (point >= digits.length) return digits + "0".repeat(point - digits.length)
+  return digits.substring(0, point) + "." + digits.substring(point)
 }

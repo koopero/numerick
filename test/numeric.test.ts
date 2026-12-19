@@ -124,6 +124,7 @@ describe("weird stuff you should probably not do", () => {
   test("combine radix and scientific", () => {
     const config = {
       scientific: true,
+      scientificMax: 10,
       radix: 2,
     }
 

@@ -280,9 +280,14 @@ numberToString(1e-6, { metric: true, metricScale: Metric.ScaleAscii }) == '1u'; 
 numberToString(4096, { metric: true, metricScale: Metric.ScaleBinary }) == '4Ki';
 numberToString(2 ** 21, { metric: true, metricScale: Metric.ScaleBinaryShort }) == '2m'; // Short form (incorrect but common)
 
-// Scientific notation
-numberToString(0.00123, { scientific: true }) == '1.23e-3';
-numberToString(12345, { scientific: true }) == '1.2345e+4';
+// Scientific notation, used below scientificMin (default 1e-3) and above scientificMax (default: never)
+numberToString(0.000123, { scientific: true }) == '1.23e-4';
+numberToString(123, { scientific: true }) == '123';
+numberToString(12345, { scientific: true, scientificMax: 1000 }) == '1.2345e+4';
+
+// Without scientific, numbers are always written in plain digits, like Intl.NumberFormat
+numberToString(1e21) == '1000000000000000000000';
+numberToString(0.00000123) == '0'; // Rounded to the default 4 fractional digits
 
 // Radix
 numberToString(255, { radix: 16 }) == 'ff';
@@ -506,7 +511,7 @@ Configuration options can be passed to most functions to control parsing and for
 ## Scientific Notation
 
 *   `scientific: boolean = false` (Default for formatting), `true` (Default for parsing)
-    Enable parsing/formatting of scientific notation (e.g., `1.23e+4`). The Config default is unset, but parsing functions default to `true` and formatting functions default to `false`.
+    Enable parsing/formatting of scientific notation (e.g., `1.23e+4`). The Config default is unset, but parsing functions default to `true` and formatting functions default to `false`. When formatting, only numbers outside `scientificMin`…`scientificMax` use it, with a mantissa in [1, 10); zero is always `0`. Without it, numbers are written in plain digits however large or small (`1e21` → `"1000000000000000000000"`).
 *   `scientificString: string = 'e'`
     The character used as the exponent separator in scientific notation.
 *   `scientificMin: number = 1e-3` (Default)
