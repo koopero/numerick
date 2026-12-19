@@ -193,10 +193,42 @@ describe("parsing", () => {
     expect(stringToNumber("-$5", { prefix: "$" })).toBe(-5)
   })
 
-  test.todo("should '+5' parse with the default config? (positive defaults to '', so it is NaN)")
-  test.todo("should a doubled sign like '--5' be rejected? (it parses as 5)")
-  test.todo("should trailing garbage make stringToNumber return NaN? ('1.2.3' → 1.2, '5-' → 5, 'Infinityx' → Infinity, '1e' → 1)")
-  test.todo("should the Unicode minus sign (U+2212) be accepted as negative?")
+  // Spec decision: parsing is lenient and biased towards accepting input
+
+  test("a leading + parses with the default config", () => {
+    expect(stringToNumber("+5")).toBe(5)
+    expect(stringToNumber("+0.5")).toBe(0.5)
+    expect(stringToNumber("+Infinity")).toBe(Infinity)
+    expect(stringToNumber("+0xFF")).toBe(255)
+    expect(stringToNumber("+1.5k", { metric: true })).toBe(1500)
+    expect(stringToNumber("+5", { positive: "pos" })).toBe(5)
+    expect(stringToNumber("pos5", { positive: "pos" })).toBe(5)
+  })
+
+  test("the Unicode minus sign (U+2212) is negative", () => {
+    expect(stringToNumber("\u22125")).toBe(-5)
+    expect(stringToNumber("\u22121.5k", { metric: true })).toBe(-1500)
+  })
+
+  test("signs combine arithmetically", () => {
+    expect(stringToNumber("--5")).toBe(5)
+    expect(stringToNumber("+-5")).toBe(-5)
+    expect(stringToNumber("-+5")).toBe(-5)
+    expect(stringToNumber("++5")).toBe(5)
+  })
+
+  test("+ is not taken as positive when it is the configured negative sign", () => {
+    expect(stringToNumber("+5", { negative: "+" })).toBe(-5)
+  })
+
+  test("trailing text is ignored, and reported in remainder", () => {
+    expect(stringToNumber("1.2.3")).toBe(1.2)
+    expect(stringToNumber("5-")).toBe(5)
+    expect(stringToNumber("1e")).toBe(1)
+    expect(stringToNumber("Infinityx")).toBe(Infinity)
+    expect(parseValue("1.2.3").remainder).toBe(".3")
+  })
+
   test.todo("should a space be accepted as a thousands separator? ('1 000' → 1)")
   test.todo("should metric parsing reject repeated prefixes? ('1kk' → 1000)")
   test.todo("'5m' with metric: true is 0.005: is there a way to mean metres?")

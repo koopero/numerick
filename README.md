@@ -52,6 +52,11 @@ stringToNumber('1.23e-3') == 0.00123;
 // Handling units (unit is ignored by default in stringToNumber)
 stringToNumber('100kg') == 100;
 
+// Lenient by design: signs are flexible and trailing text is ignored
+stringToNumber('+5') == 5;
+stringToNumber('−5') == -5; // Unicode minus
+stringToNumber('1.2.3') == 1.2; // parseValue() reports the rest in `remainder`
+
 // Invalid input
 Number.isNaN(stringToNumber('invalid')) == true; // Returns NaN
 stringToNumber('invalid', { nanValue: 0 }) == 0; // Custom NaN value
@@ -462,9 +467,9 @@ Configuration options can be passed to most functions to control parsing and for
 *   `unit: MatchUnit = /[\w°]+[^\s\-*+]*/` (Default regex)
     Specifies the expected unit during parsing, or the unit string to append during formatting. Can be a string, array of strings, regex, or boolean. See `MatchUnit` type.
 *   `positive: string = ''`
-    String to prefix positive numbers with (e.g., `'+'`).
+    String to prefix positive numbers with when formatting (e.g., `'+'`). Parsing always accepts `+` as well as this string.
 *   `negative: string = '-'`
-    String to use for the negative sign.
+    String to use for the negative sign. When it is `'-'`, parsing also accepts the Unicode minus sign `−` (U+2212). Repeated signs combine arithmetically: `'--5'` parses as `5`.
 *   `signZero: boolean = false`
     If true, formats negative zero as `-0` instead of `0`.
 *   `zeroString: string = '0'`

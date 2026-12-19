@@ -181,17 +181,24 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
 
   str = str.replace(paddingReg, "")
 
+  // Parsing is lenient: besides the configured signs, accept "+" and, when
+  // the negative sign is "-", the Unicode minus sign (U+2212)
+  const negatives = [ negative, negative === "-" ? "\u2212" : "" ].filter( Boolean )
+  const positives = [ positive, "+" ].filter( (s) => s && negatives.indexOf(s) == -1 )
+
   let sign = 1
   while ( true ) {
-    if ( negative && str.startsWith(negative) ) {
+    const neg = negatives.find( (s) => str.startsWith(s) )
+    if ( neg ) {
       sign = -sign
-      str = str.substring(negative.length)
+      str = str.substring(neg.length)
       continue
-    } else if ( positive && str.startsWith(positive) ) {
-      sign = 1
-      str = str.substring(positive.length)
+    }
+    const pos = positives.find( (s) => str.startsWith(s) )
+    if ( pos ) {
+      str = str.substring(pos.length)
       continue
-    } 
+    }
     break
   }
 
