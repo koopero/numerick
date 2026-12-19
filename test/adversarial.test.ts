@@ -104,20 +104,18 @@ describe("round-trip: stringToNumber(numberToString(x)) ≈ x", () => {
     expect(numberToString(1e21, { separator: "," })).toBe("1,000,000,000,000,000,000,000")
   })
 
-  test.failing("comma decimal point (European style)", () => {
+  test("comma decimal point (European style)", () => {
     const config = { pointString: ",", separator: ".", separators: "." }
-    // numberToString gives "1.234,5" but stringToNumber reads it as 12345
     expect(stringToNumber(numberToString(1234.5, config), config)).toBe(1234.5)
   })
 
-  test.failing("charset containing a regex metacharacter", () => {
+  test("charset containing a regex metacharacter", () => {
     const config = { radix: 2, charset: ".]" }
     expect(numberToString(5, config)).toBe("].]")
     expect(stringToNumber("].]", config)).toBe(5)
   })
 
-  test.failing("charset given as a string with astral-plane emoji", () => {
-    // Array form works; string form splits surrogate pairs
+  test("charset given as a string with astral-plane emoji", () => {
     const config = { radix: 2, charset: "😀😁" }
     expect(numberToString(5, config)).toBe("😁😀😁")
     expect(stringToNumber("😁😀😁", config)).toBe(5)
@@ -181,9 +179,47 @@ describe("parsing", () => {
     }
   })
 
-  test.failing("a leading decimal point parses (.5)", () => {
+  test("a leading decimal point parses (.5)", () => {
     expect(stringToNumber(".5")).toBe(0.5)
     expect(stringToNumber("-.5")).toBe(-0.5)
+    expect(stringToNumber(".5k", { metric: true })).toBe(500)
+    expect(stringToNumber(".8", { radix: 16 })).toBe(0.5)
+    expect(stringToNumber(",5", { pointString: ",", separators: "." })).toBe(0.5)
+    expect(stringToNumber(".")).toBeNaN()
+    expect(stringToNumber(".x")).toBeNaN()
+  })
+
+  test("the whole part does not backtrack around a fraction", () => {
+    // Previously "12/3" parsed as 1 and "123/45" as 12
+    expect(stringToNumber("12/3")).toBeNaN()
+    expect(stringToNumber("123/45")).toBeNaN()
+  })
+
+  test("every documented type of separators works", () => {
+    expect(stringToNumber("1,000", { separators: true })).toBe(1000)
+    expect(stringToNumber("1,000", { separators: false })).toBe(1)
+    expect(stringToNumber("1,000", { separators: "" })).toBe(1)
+    expect(stringToNumber("1,000", { separators: [",", "_"] })).toBe(1000)
+    expect(stringToNumber("1 000 000", { separators: /\u00a0| /g })).toBe(1000000)
+    expect(stringToNumber("1 000", { separators: / / })).toBe(1000)
+  })
+
+  test("separators are not limited by the radix", () => {
+    // Previously the separator list was cut to the first `radix` characters
+    expect(stringToNumber("10_1", { radix: 2 })).toBe(5)
+    expect(stringToNumber("1'0", { radix: 2 })).toBe(2)
+  })
+
+  test("the decimal point is never treated as a separator", () => {
+    // Default separators include ","
+    expect(stringToNumber("1,5", { pointString: "," })).toBe(1.5)
+    expect(stringToNumber("1'000,5", { pointString: "," })).toBe(1000.5)
+  })
+
+  test("multi-character charset entries", () => {
+    const config = { radix: 3, charset: ["zero", "one", "two"] }
+    expect(numberToString(5, config)).toBe("onetwo")
+    expect(stringToNumber("onetwo", config)).toBe(5)
   })
 
   test.failing("uppercase exponent parses (1E3)", () => {

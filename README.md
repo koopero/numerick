@@ -541,9 +541,9 @@ Configuration options can be passed to most functions to control parsing and for
 *   `separateDigits: number | number[] = 3`
     Number of digits per group when using `separator`. Can be an array for variable group sizes (e.g., `[3, 2]` for Indian `1,00,000`).
 *   `separators: MatchCharacter = ",'_"` (Default)
-    Characters or regex patterns allowed as digit group separators during parsing. Group size is ignored during parsing. See `MatchCharacter` type.
+    Characters or regex patterns allowed as digit group separators during parsing. Group size is ignored during parsing. `true` means the defaults and `false` means none. The `pointString` character is never treated as a separator, so `{ pointString: ',' }` parses `1'000,5` as `1000.5`. See `MatchCharacter` type.
 *   `pointString: string = '.'`
-    The character(s) to use as the decimal point during formatting and parsing (unless `pointUnit` overrides).
+    The character(s) to use as the decimal point during formatting and parsing (unless `pointUnit` overrides). Parsing accepts a leading point: `.5` → `0.5`.
 *   `pointUnit: MatchUnit = false` (Default)
      Allows using a unit character (like `k` or `m`) directly after the whole number part, acting as both a decimal point and a unit/multiplier indicator during parsing (e.g., `1k2` parses as `1200` if `k` is a known unit/multiplier). When formatting, if `unit` is set and this is true, the unit may replace the `pointString`.
 

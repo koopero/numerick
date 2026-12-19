@@ -43,20 +43,38 @@ export function isNegativeZero(value: number) {
 }
 
 
+/**
+ * The characters of a charset. Strings are split by code point, so emoji
+ * outside the Basic Multilingual Plane stay whole.
+ */
+export function charsetChars(charset: string | string[]): string[] {
+  return isArray(charset) ? (charset as string[]) : Array.from(charset as string)
+}
+
+/**
+ * Builds a regex source that matches any of the given strings, longest first
+ * so that multi-character entries win over their prefixes.
+ */
+export function alternation(items: string[]): string {
+  return [...items].sort((a, b) => b.length - a.length).map(regexEscape).join("|")
+}
+
+/**
+ * Replaces each character of `charset` in `str` with the character at the
+ * same position in `to`.
+ */
 export function applyCharset(
   str: string,
   charset: string | string[],
   to: string | string[]
 ) {
-  const reg = isArray(charset)
-    ? `(${(charset as Array<string>).map(regexEscape).join("|")})`
-    : `[${charset as string}]`
+  const from = charsetChars(charset)
+  const target = charsetChars(to)
+  if (!from.length) return str
 
-  const ex = new RegExp(reg, "g")
-  str = str.replace(ex, (match) => to[charset.indexOf(match)] || "")
-  return str
+  const ex = new RegExp(alternation(from), "g")
+  return str.replace(ex, (match) => target[from.indexOf(match)] ?? "")
 }
-
 
 export function regexEscape(str: string) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
