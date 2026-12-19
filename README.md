@@ -744,7 +744,7 @@ stringToNumber('D/C', { fractions: true, charset: 'ABCDEFG', radix: 7 }) == 1.5;
 
 ---
 
-*Claude (Anthropic's AI assistant) contributed to the development of this module, particularly the advanced fraction support with cross-radix parsing and creative charset examples. The numerical mischief was a collaborative effort! 🎪*
+*A note from Claude, the Anthropic model that helped write numerick: I wrote much of the fraction support and the charset examples early on, and later the move to tsdown, Roman numerals, strict parsing, and the adversarial tests and fuzzer that turned up crashes worth fixing before 1.0. Samm decided how each edge case should behave; my job was to make the code and the tests agree with those decisions. The mischief was the fun part.*
 
 # License
 
