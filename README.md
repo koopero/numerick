@@ -63,6 +63,49 @@ Number.isNaN(stringToNumber('invalid')) == true; // Returns NaN
 stringToNumber('invalid', { nanValue: 0 }) == 0; // Custom NaN value
 ```
 
+## Fractions
+
+With `fractions: true`, fractions parse, and formatting writes the nearest fraction with an allowed denominator.
+
+```javascript
+import { stringToNumber, numberToString } from 'numerick';
+
+// Basic fraction parsing
+stringToNumber('1/2', { fractions: true }) == 0.5;
+stringToNumber('3/4', { fractions: true }) == 0.75;
+stringToNumber('22/7', { fractions: true }) == 3.142857142857143; // π approximation
+
+// Mixed fractions
+stringToNumber('1 1/2', { fractions: true }) == 1.5;
+stringToNumber('2 3/4', { fractions: true }) == 2.75;
+
+// Fraction formatting (quantizes decimals to nearest fractions)
+numberToString(0.5, { fractions: true }) == '1/2';
+numberToString(0.75, { fractions: true }) == '3/4';
+numberToString(1.333, { fractions: true }) == '1 1/3';
+```
+
+Choose the denominators, how close the fraction must be, mixed or improper, and the separator:
+
+```javascript
+// Control fraction approximation
+const preciseConfig = {
+  fractions: true,
+  fractionDenominators: [2, 3, 4, 5, 8, 16, 32, 64], // Allowed denominators
+  fractionTolerance: 0.001, // Within 0.1% of the value
+  fractionMixed: true, // "1 1/2" rather than "3/2"
+  fractionSeparator: '/', // Can be changed to ':' or other separator
+};
+
+numberToString(3.14159, preciseConfig) == '3 9/64'; // Closest fraction approximation
+numberToString(0.6666, preciseConfig) == '2/3'; // Within tolerance
+numberToString(1.5, { fractions: true, fractionMixed: false }) == '3/2'; // Improper
+numberToString(0.01, { fractions: true }) == '0.01'; // No fraction within 1% of 0.01
+
+// Custom separator
+numberToString(0.5, { fractions: true, fractionSeparator: ':' }) == '1:2';
+```
+
 ## Formatting Numbers to Strings
 
 ```javascript
@@ -441,27 +484,7 @@ No function throws or hangs, whatever it is given. A missing or `null` config me
 
 # Fractions - Advanced Numerical Mischief 🎪
 
-`numerick` supports advanced fraction parsing that integrates with the master number parser, enabling cross-radix fractions and custom charset mayhem.
-
-## Basic Fractions
-
-```javascript
-import { stringToNumber, numberToString } from 'numerick';
-
-// Basic fraction parsing
-stringToNumber('1/2', { fractions: true }) == 0.5;
-stringToNumber('3/4', { fractions: true }) == 0.75;
-stringToNumber('22/7', { fractions: true }) == 3.142857142857143; // π approximation
-
-// Mixed fractions
-stringToNumber('1 1/2', { fractions: true }) == 1.5;
-stringToNumber('2 3/4', { fractions: true }) == 2.75;
-
-// Fraction formatting (quantizes decimals to nearest fractions)
-numberToString(0.5, { fractions: true }) == '1/2';
-numberToString(0.75, { fractions: true }) == '3/4';
-numberToString(1.333, { fractions: true }) == '1 1/3';
-```
+Fraction parts go through the full number parser, so radix prefixes and custom charsets work inside fractions too, enabling cross-radix fractions and custom charset mayhem. (For everyday fractions, see [Fractions](#fractions).)
 
 ## Cross-Radix Fractions (Maximum Mischief Mode 🔥)
 
@@ -598,27 +621,6 @@ const dnaConfig = {
 };
 
 stringToNumber('GC/AT', dnaConfig) == 11; // GC₄ / AT₄ = 2×4+3 / 0×4+1 = 11/1 = 11
-```
-
-## Advanced Configuration
-
-```javascript
-// Control fraction approximation
-const preciseConfig = {
-  fractions: true,
-  fractionDenominators: [2, 3, 4, 5, 8, 16, 32, 64], // Allowed denominators
-  fractionTolerance: 0.001, // Within 0.1% of the value
-  fractionMixed: true, // "1 1/2" rather than "3/2"
-  fractionSeparator: '/', // Can be changed to ':' or other separator
-};
-
-numberToString(3.14159, preciseConfig) == '3 9/64'; // Closest fraction approximation
-numberToString(0.6666, preciseConfig) == '2/3'; // Within tolerance
-numberToString(1.5, { fractions: true, fractionMixed: false }) == '3/2'; // Improper
-numberToString(0.01, { fractions: true }) == '0.01'; // No fraction within 1% of 0.01
-
-// Custom separator
-numberToString(0.5, { fractions: true, fractionSeparator: ':' }) == '1:2';
 ```
 
 ---
