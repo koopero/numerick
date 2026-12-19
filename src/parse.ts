@@ -4,6 +4,7 @@ import { isArray, pow, charsetStandard, applyCharset, regexEscape, charsetChars,
 import { MatchCharacter, MatchUnit } from "./types"
 import { ScaleParse } from "./metric"
 import { parseFractionMatch, fractionToNumber } from "./fraction"
+import { parseRoman, RomanScale } from "./roman"
 
 import { isRegex, isString } from "./math"
 
@@ -149,7 +150,6 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
     pointString = Config.pointString,
     negative = Config.negative,
     positive = Config.positive,
-    metric = Config.metric,
     metricScale = ScaleParse,
     nanValue = Config.nanValue,
     scientificString = Config.scientificString,
@@ -159,17 +159,28 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
     unit:unitConfig = Config.unit,
     fractions = Config.fractions,
     padString = Config.padString,
+    roman = Config.roman,
+    romanScale = Config.romanScale,
   } = config
 
   let { 
     radix = Config.radix,
+    metric = Config.metric,
   } = config
+
+  // Roman numerals use M, D and m for themselves, so metric prefixes are off
+  if ( roman && metric ) {
+    metric = false
+    config = { ...config, metric }
+  }
 
 
   let _metric = ""
   let unit = ""
   // const remainder = ""
   let prefix = ""
+  let romanText = ""
+  let radixPrefixed = false
 
   const paddingReg = new RegExp(`^[\\s${regexEscape(padString)}]+`)
   str = str.replace(paddingReg, "")
@@ -235,6 +246,7 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
         radix = radixPrefix[item]
         config = { ...config, radix }
         prefix += item
+        radixPrefixed = true
         str = str.substring(item.length)
         // Leniently accept a sign after the radix prefix too ("0x-ff")
         sign *= readSigns()
@@ -277,6 +289,18 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
     if ( str.startsWith(infinityString) ) {
       str = str.substring(infinityString.length)
       value = Infinity
+    } else if ( roman && radix == 10 && !radixPrefixed && parseRoman( str, romanScale as RomanScale ) ) {
+      // A Roman numeral; otherwise digits are read as usual ("XII" or "12")
+      const numeral = parseRoman( str, romanScale as RomanScale )!
+      romanText = numeral.text
+      value = numeral.value
+      str = str.substring( romanText.length )
+      const unitReg = unitConfigToRegex( unitConfig )
+      const unitMatch = unitReg && new RegExp( `^\\s*(?:${unitReg})` ).exec( str )
+      if ( unitMatch ) {
+        unit = unitMatch[0].trim()
+        str = str.substring( unitMatch[0].length )
+      }
     } else {
       const regex = parseNumberRegex(config)
       match = regex.exec(str)
@@ -341,7 +365,9 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
   if (isNaN(value)) value = nanValue
 
 
-  return { prefix, value, unit, metric: _metric, remainder: str }
+  const result: ParseResult = { prefix, value, unit, metric: _metric, remainder: str }
+  if ( roman ) result.roman = romanText
+  return result
 }
 
 

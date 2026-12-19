@@ -45,6 +45,9 @@ export interface NumerickConfig {
   metricMax?: number
   metricPad?: number
 
+  roman?: boolean
+  romanScale?: { [symbol: string]: number }
+
   unit?: MatchUnit
   separator?: string
 
@@ -82,5 +85,7 @@ export interface ParseResult {
   unit: string
   metric: string
   remainder: string
+  /** With the roman option: the Roman numeral as read, or "" for digits */
+  roman?: string
   error?: string
 }

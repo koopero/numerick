@@ -3,6 +3,7 @@ import { Config } from "./config"
 import { ScaleFormat } from "./metric"
 import { isNegativeZero, pow, splitFractional, applyCharset, charsetStandard, charsetChars, isObject, isArray, isString } from "./math"
 import { quantizeToFraction, formatFraction } from "./fraction"
+import { formatRoman, RomanScale } from "./roman"
 
 function unitConfigToString(unitConfig: MatchUnit) {
   if (unitConfig === undefined) return ""
@@ -53,6 +54,8 @@ function formatParts(num: number, config: NumerickConfig, carried: boolean): str
     charset,
     fractions = Config.fractions,
     prefix = Config.prefix,
+    roman = Config.roman,
+    romanScale = Config.romanScale,
   } = config
 
   // Precision counts characters: round fractional values down, floor at 0
@@ -142,6 +145,27 @@ function formatParts(num: number, config: NumerickConfig, carried: boolean): str
 
   } else if (!isFinite(num)) {
     resultNaN = infinityString
+  } else if (roman) {
+    // Roman numerals are whole numbers in their own system: no radix,
+    // metric, scientific notation or decimals. Rounded half away from zero.
+    const numeral = formatRoman(Math.abs(num), romanScale as RomanScale)
+    if (numeral === null) {
+      resultNaN = nanString
+      resultSign = ""
+      resultPrefix = ""
+      return parts()
+    }
+    resultWhole = numeral
+    // A value that rounds to zero is unsigned, like other zeros
+    if (Math.round(Math.abs(num)) === 0 && !signZero) resultSign = positive
+    if (padStart && length) {
+      let lengthSoFar = resultSign.length + resultPrefix.length + resultWhole.length + unit.length
+      while (padString && lengthSoFar < length) {
+        resultPadding = padString + resultPadding
+        lengthSoFar += padString.length
+      }
+    }
+    return parts()
   } else {
     num *= sign
     // Scientific notation is used below scientificMin and, when set,

@@ -1,4 +1,5 @@
 import { NumerickConfig } from "./types"
+import { ScaleStandard } from "./roman"
 
 export const radixPrefixEnable: Readonly<{ [key: string]: number }> = Object.freeze({
   "0x": 16,
@@ -31,6 +32,8 @@ export const Config: Readonly<NumerickConfig> = Object.freeze({
   metricFudge: 1,
   metricMin: 0,
   metricMax: 0,
+  roman: false,
+  romanScale: ScaleStandard,
   prefix: "",
   unit: /[\w°]+[^\s\-*+]*/,
   pointString: ".",

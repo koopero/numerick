@@ -1,6 +1,7 @@
 import { NumerickConfig, FractionResult } from "./types"
 import { Config } from "./config"
 import { regexEscape, applyCharset, charsetStandard } from "./math"
+import { formatRoman, RomanScale } from "./roman"
 
 /**
  * Parses a single component of a fraction (whole, numerator or denominator).
@@ -91,6 +92,8 @@ export function formatFraction(fraction: FractionResult, config: NumerickConfig 
     fractionMixed = Config.fractionMixed,
     radix = Config.radix,
     charset,
+    roman = Config.roman,
+    romanScale = Config.romanScale,
   } = config
 
   const { whole, numerator, denominator } = fraction
@@ -98,6 +101,7 @@ export function formatFraction(fraction: FractionResult, config: NumerickConfig 
   // Integers are written in the configured radix and charset, so the
   // output parses back with the same config
   const int = ( n: number ) => {
+    if ( roman ) return formatRoman( n, romanScale as RomanScale ) ?? String(n)
     const str = n.toString(radix)
     return charset ? applyCharset(str, charsetStandard, charset) : str
   }

@@ -9,7 +9,8 @@ const knownKeys = [
   "precision", "precisionMax", "padStart", "padZero", "padString", "zeroString",
   "signZero", "nanString", "infinityString", "nanValue", "scientific",
   "scientificString", "scientificMin", "scientificMax", "metric", "metricFudge",
-  "metricScale", "metricMin", "metricMax", "metricPad", "unit", "separator",
+  "metricScale", "metricMin", "metricMax", "metricPad", "roman", "romanScale",
+  "unit", "separator",
   "negative", "positive", "pointString", "pointUnit", "separators",
   "separateDigits", "charset", "fractions", "fractionDenominators",
   "fractionTolerance", "fractionMixed", "fractionSeparator",
@@ -119,6 +120,21 @@ export function checkConfig(config: NumerickConfig): ConfigIssue[] {
 
     if (lowest < 1 && !hasOne)
       addWarning("metricScale", "No value for 1 provided")
+  }
+
+  if (config.roman) {
+    if (metric) addWarning("metric", "Ignored with roman")
+    if (radix != 10) addWarning("radix", "Ignored with roman")
+
+    const { romanScale = Config.romanScale } = config
+    const values = Object.entries(romanScale || {})
+    if (!values.length) addError("romanScale", "Empty")
+    for (const [symbol, value] of values) {
+      if (!symbol) addError("romanScale", "Empty symbol")
+      else if (!(isRealNumber(value) && value >= 0)) addError("romanScale", `Value for ${symbol} must be a number >= 0`)
+    }
+    if (values.length && !values.some(([, value]) => value === 1))
+      addWarning("romanScale", "No value for 1; some numbers cannot be written")
   }
 
   if (logarithmic) {

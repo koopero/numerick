@@ -17,6 +17,7 @@ yarn add numerick
 *   **Advanced fraction support** with radix prefixes and custom charsets for maximum numerical mischief.
 *   Convert numbers to and from a normalized range (0-1), applying exponential curves, deadzones, and quantization.
 *   Support for standard (k, M, G...) and binary (Ki, Mi, Gi...) metric prefixes.
+*   Roman numerals, in standard, additive, lowercase and vinculum styles.
 *   Customizable character sets for different radix representations (including emoji "encryption").
 *   Detailed number formatting into constituent parts (sign, whole, fraction, unit, etc.) for custom rendering (e.g., HTML).
 *   Configuration validation.
@@ -168,6 +169,30 @@ const fractionExample = numberFormat(0.75, { fractions: true });
 // Returns: ["", "", "", "", "", "", "", "3/4", "", "", ""]
 ```
 
+## Roman Numerals
+
+```javascript
+import { numberToString, stringToNumber, parseValue, Roman } from 'numerick';
+
+numberToString(1994, { roman: true }) == 'MCMXCIV';
+numberToString(0, { roman: true }) == 'N'; // nulla
+numberToString(4000, { roman: true }) == 'MMMM'; // The largest symbol repeats
+numberToString(2.5, { roman: true }) == 'III'; // Rounded half away from zero
+numberToString(-12, { roman: true, prefix: '$' }) == '-$XII';
+numberToString(1994, { roman: true, romanScale: Roman.ScaleAdditive }) == 'MDCCCCLXXXXIIII';
+numberToString(1994, { roman: true, romanScale: Roman.ScaleLower }) == 'mcmxciv';
+numberToString(1.5, { roman: true, fractions: true }) == 'I I/II';
+
+// Parsing ignores case, accepts additive forms and Unicode numerals,
+// and still reads digits
+stringToNumber('mcmxciv', { roman: true }) == 1994;
+stringToNumber('IIII', { roman: true }) == 4;
+stringToNumber('Ⅻ', { roman: true }) == 12;
+stringToNumber('123', { roman: true }) == 123;
+parseValue('XII kg', { roman: true }).unit == 'kg';
+parseValue('XII kg', { roman: true }).roman == 'XII'; // '' when digits were read
+```
+
 ## Normalized Numbers
 
 Normalized numbers typically range from 0 to 1. `numerick` allows mapping these normalized values to and from a custom range, applying transformations like exponential scaling and deadzones. This is useful for UI controls (like sliders) or mapping control inputs.
@@ -233,7 +258,7 @@ normToNumber(0, controlRange) == 1000;
 *   **`parseValue(value: unknown, config?: NumerickConfig): ParseResult`**
      Parses a string, number, or boolean into a detailed result object: `{ prefix: string, value: number, unit: string, metric: string, remainder: string, error?: string }`. Handles various input types robustly.
 *   **`checkConfig(config: NumerickConfig): ConfigIssue[]`** (`{ key: string, type: 'warning' | 'error', message: string }`)
-    Validates a configuration object and returns an array of errors or warnings. Checks for valid radix values, charset compatibility, metric scale ordering, negative sizes and tolerances, invalid denominators, identical signs, unknown option names (likely typos), and other configuration constraints.
+    Validates a configuration object and returns an array of errors or warnings. Checks for valid radix values, Roman scales and options that `roman` ignores, charset compatibility, metric scale ordering, negative sizes and tolerances, invalid denominators, identical signs, unknown option names (likely typos), and other configuration constraints.
 
 *   **`Config`**
     The default configuration, frozen. Pass your own config object to any function to override defaults.
@@ -248,6 +273,15 @@ Constants available under `Metric`:
 *   `Metric.ScaleBinary`: IEC binary scale for formatting (Ki: 1024, Mi: 1024^2, ...).
 *   `Metric.ScaleBinaryShort`: Common incorrect short binary scale for formatting (k: 1024, m: 1024^2, ...).
 *   `Metric.ScaleBinaryParse`: Lenient binary scale for parsing (accepts K, Ki, k, ki, M, Mi, etc.).
+
+## Roman Scales
+
+Constants available under `Roman`, for `romanScale`:
+
+*   `Roman.ScaleStandard`: The default. Subtractive pairs (CM, CD, XC, XL, IX, IV) and `N` for zero: `1994` → `MCMXCIV`.
+*   `Roman.ScaleAdditive`: Clock-face style, no subtraction: `4` → `IIII`.
+*   `Roman.ScaleLower`: Lowercase standard: `1994` → `mcmxciv`.
+*   `Roman.ScaleVinculum`: Adds overlined symbols (combining U+0305) worth 1000 times as much, up to `3999999`: `5000` → `V̅`.
 
 # Configuration (`NumerickConfig`)
 
@@ -357,6 +391,13 @@ Configuration options can be passed to most functions to control parsing and for
     The maximum multiplier value from `metricScale` to consider when formatting (e.g., `1e6` to prevent using G, T, etc.).
 *   `metricPad: number = 0`
     If non-zero, pads the metric prefix string with `padString` at the start to reach this minimum length.
+
+## Roman Numerals
+
+*   `roman: boolean = false`
+    Format numbers as Roman numerals, and parse them. Formatting rounds half away from zero and ignores `radix`, `metric`, `scientific` and precision; sign, prefix, unit, padding and fractions still apply. Values beyond the largest symbol repeat it (`4000` → `MMMM`), up to 1000 repeats; beyond that, or for numbers the scale cannot write, the result is `nanString`. Parsing reads the longest symbol at each step, ignoring case, and subtracts a symbol that comes before a larger one, so `IV`, `IIII` and Unicode numerals like `Ⅻ` all parse. If there is no numeral, digits are read as usual (`'123'` → 123); the two are never combined (`'1X'` → 1, unit `X`). Metric prefixes are off, since `M`, `D` and `m` are numerals, and Roman numerals are only read in radix 10.
+*   `romanScale: { [symbol: string]: number } = Roman.ScaleStandard`
+    Symbols and their values, written largest first. A symbol worth `0` is used for zero. See Roman Scales.
 
 ## Separators & Decimal Point
 
@@ -497,14 +538,14 @@ const diceConfig = {
 
 stringToNumber('⚃/⚁', diceConfig) == 3; // ⚃=3, ⚁=1, so 3/1 = 3
 
-// Roman-ish system with symbols
-const romanConfig = { 
+// Roman letters as base-7 digits (for real Roman numerals, see the roman option)
+const romanDigits = { 
   fractions: true, 
-  charset: 'IVXLCDM', // Roman-inspired base 7
+  charset: 'IVXLCDM', // I=0, V=1, X=2, ...
   radix: 7 
 };
 
-stringToNumber('X/V', romanConfig) == 2; // X=2, V=1, so 2/1 = 2
+stringToNumber('X/V', romanDigits) == 2; // X=2, V=1, so 2/1 = 2
 ```
 
 ## Weird Radix "Encryption"

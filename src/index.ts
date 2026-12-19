@@ -5,6 +5,12 @@ import * as MetricScales from "./metric"
 
 export const Metric = { ...MetricScales }
 
+import { ScaleStandard, ScaleAdditive, ScaleLower, ScaleVinculum } from "./roman"
+import type { RomanScale } from "./roman"
+export type { RomanScale }
+
+export const Roman = { ScaleStandard, ScaleAdditive, ScaleLower, ScaleVinculum }
+
 
 import { normToNumber, numberToNorm, numberToNumber } from "./normal"
 import { stringToNumber, numberToString, normToString, stringToNorm } from "./convert"
