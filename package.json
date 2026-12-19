@@ -20,6 +20,27 @@
   },
   "author": "Samm Zuest Cooper <koopero@gmail.com>",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/koopero/numerick.git"
+  },
+  "homepage": "https://github.com/koopero/numerick#readme",
+  "bugs": {
+    "url": "https://github.com/koopero/numerick/issues"
+  },
+  "keywords": [
+    "number",
+    "parse",
+    "format",
+    "string",
+    "metric",
+    "si-prefix",
+    "radix",
+    "fraction",
+    "roman-numerals",
+    "normalize",
+    "scientific-notation"
+  ],
   "prettier": {
     "trailingComma": "es5",
     "tabWidth": 2,
