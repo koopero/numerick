@@ -85,13 +85,17 @@ function formatParts(num: number, config: NumerickConfig, carried: boolean): str
         // Let whole numbers be formatted in the target radix instead of as fractions
       } else {
         resultFraction = formatFraction(fractionResult, config)
-        // Clear other format results since we're using fraction
-        resultWhole = ""
-        resultPoint = ""
-        resultFract = ""
-        resultMultiplier = ""
-        resultExponent = ""
-        
+
+        if (padStart && length) {
+          let lengthSoFar = resultSign.length + resultFraction.length + unit.length
+          const padWith = padZero && zeroString ? zeroString : padString
+          while (padWith && lengthSoFar < length) {
+            if (padZero) resultFraction = padWith + resultFraction
+            else resultPrefix = padWith + resultPrefix
+            lengthSoFar += padWith.length
+          }
+        }
+
         return [
           resultPrefix,
           resultSign,
@@ -182,9 +186,17 @@ function formatParts(num: number, config: NumerickConfig, carried: boolean): str
 
   let pointPicked = pointString
 
-  if ( pointUnit && unit ) {
+  // pointUnit writes the metric prefix, or else the unit, in place of the
+  // decimal point: 4700 → "4k7", 3.3 → "3V3"
+  let pointFrom: "" | "metric" | "unit" = ""
+  if ( pointUnit && metric && resultMultiplier ) {
+    pointPicked = resultMultiplier
+    resultMultiplier = ""
+    pointFrom = "metric"
+  } else if ( pointUnit && unit ) {
     pointPicked = unit
     unit = ""
+    pointFrom = "unit"
   }
 
   const decorateWhole = (whole: string) => {
@@ -268,6 +280,10 @@ function formatParts(num: number, config: NumerickConfig, carried: boolean): str
   } else {
     resultFract = ""
   }
+
+  // A whole number has no point, so put the prefix or unit back: "4k", "3V"
+  if ( !resultPoint && pointFrom == "metric" ) resultMultiplier = pointPicked
+  if ( !resultPoint && pointFrom == "unit" ) unit = pointPicked
 
   lengthSoFar += resultPoint.length + resultFract.length
 

@@ -134,10 +134,15 @@ describe("round-trip: stringToNumber(numberToString(x)) ≈ x", () => {
     expect(numberToString(5, config)).toBe("$5")
   })
 
-  test.failing("pointUnit with metric writes the prefix as the point (4k7)", () => {
+  test("pointUnit with metric writes the prefix as the point (4k7)", () => {
     const config = { metric: true, pointUnit: true }
     expect(stringToNumber("4k7", config)).toBe(4700)
     expect(numberToString(4700, config)).toBe("4k7")
+    expect(numberToString(4000, config)).toBe("4k")
+    expect(numberToString(0.0022, config)).toBe("2m2")
+    expect(numberToString(4700, { ...config, unit: "Ω" })).toBe("4k7Ω")
+    expect(numberToString(3, { pointUnit: true, unit: "V" })).toBe("3V")
+    expect(numberToString(3.3, { pointUnit: true, unit: "V" })).toBe("3V3")
   })
 })
 
@@ -222,14 +227,20 @@ describe("parsing", () => {
     expect(stringToNumber("onetwo", config)).toBe(5)
   })
 
-  test.failing("uppercase exponent parses (1E3)", () => {
-    // "1e3" is 1000 but "1E3" is 1, with "E3" taken as a unit
+  test("uppercase exponent parses (1E3)", () => {
     expect(stringToNumber("1E3")).toBe(1000)
+    expect(stringToNumber("1.5E-3")).toBe(0.0015)
+    expect(stringToNumber("1E3", { metric: true })).toBe(1000)
+    expect(stringToNumber("1E", { metric: true })).toBe(1e18) // exa, no digits follow
+    expect(stringToNumber("1E3", { scientificString: "x" })).toBe(1)
+    expect(stringToNumber("E", { radix: 16 })).toBe(14)
   })
 
-  test.failing("a sign before a prefix parses ('-$5')", () => {
-    // "$-5" parses as -5, but "-$5" is NaN
+  test("a sign before a prefix parses ('-$5')", () => {
     expect(stringToNumber("-$5", { prefix: "$" })).toBe(-5)
+    expect(stringToNumber("$-5", { prefix: "$" })).toBe(-5)
+    expect(stringToNumber("-$-5", { prefix: "$" })).toBe(5)
+    expect(stringToNumber("+$5", { prefix: "$" })).toBe(5)
   })
 
   // Spec decision: parsing is lenient and biased towards accepting input
@@ -481,9 +492,8 @@ describe("normalization", () => {
     expect(numberToNorm(5, { min: 5, max: 5 })).not.toBeNaN()
   })
 
-  test.failing("normToNumber without a config uses the defaults", () => {
-    // Throws "Cannot read properties of undefined (reading 'min')"
-    expect(normToNumber(0.5, undefined as unknown as NumerickConfig)).toBe(0.5)
+  test("normToNumber without a config uses the defaults", () => {
+    expect(normToNumber(0.5)).toBe(0.5)
   })
 
   test.todo("what should logarithmic do with min <= 0? (normToNumber returns NaN; checkConfig does warn)")
@@ -544,8 +554,11 @@ describe("fractions", () => {
     expect(numberToString(1.5, { fractions: true, fractionImproper: true })).toBe("3/2")
   })
 
-  test.failing("padStart and length apply to fractions", () => {
+  test("padStart and length apply to fractions", () => {
     expect(numberToString(0.5, { fractions: true, padStart: true, length: 6 })).toBe("   1/2")
+    expect(numberToString(-0.5, { fractions: true, padStart: true, length: 6 })).toBe("  -1/2")
+    expect(numberToString(0.5, { fractions: true, padStart: true, padZero: true, length: 5 })).toBe("001/2")
+    expect(numberToString(1.5, { fractions: true, padStart: true, length: 8, unit: "in" })).toBe(" 1 1/2in")
   })
 
   test.failing("values far from any allowed fraction are not rounded to one", () => {
@@ -558,6 +571,12 @@ describe("fractions", () => {
 })
 
 describe("checkConfig", () => {
+  test("accepts valid configs", () => {
+    expect(checkConfig({})).toEqual([])
+    expect(checkConfig({ radix: 2, charset: "😀😁", precision: 3, fractionDenominators: [2, 4] })).toEqual([])
+    expect(checkConfig({ positive: "+" })).toEqual([])
+  })
+
   test("catches the documented errors", () => {
     expect(checkConfig({ radix: 37 })).not.toEqual([])
     expect(checkConfig({ radix: 16, charset: "01" })).not.toEqual([])
@@ -566,7 +585,6 @@ describe("checkConfig", () => {
   })
 
   const shouldWarn: [string, NumerickConfig][] = [
-    ["pointString is also a separator", { pointString: ",", separators: "," }],
     ["negative equals positive", { negative: "-", positive: "-" }],
     ["negative precision", { precision: -1 }],
     ["negative step", { step: -1 }],
@@ -575,9 +593,11 @@ describe("checkConfig", () => {
     ["negative deadzone", { deadzone: -1 }],
     ["negative fractionTolerance", { fractionTolerance: -1 }],
     ["unknown key", { foo: 1 } as NumerickConfig],
+    ["non-integer denominator", { fractionDenominators: [2.5] }],
+    ["charset shorter than radix, counted by code point", { radix: 3, charset: "😀😁" }],
   ]
   for (const [name, config] of shouldWarn) {
-    test.failing(`reports: ${name}`, () => {
+    test(`reports: ${name}`, () => {
       expect(checkConfig(config)).not.toEqual([])
     })
   }

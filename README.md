@@ -399,8 +399,8 @@ normToNumber(0, controlRange) == 1000;
     Parses a number from a string according to the configuration. Returns `NaN` (or `config.nanValue`) on failure.
 *   **`numberFormat(value: number, config?: NumerickConfig): string[]`**
     Formats a number into an array of its constituent parts: `[prefix, sign, nan, whole, point, fract, multiplier, exponent, unit]`.
-*   **`normToNumber(value: number, config: NumerickConfig): number`**
-    Converts a normalized value (typically 0-1) to a number based on `min`, `max`, `origin`, `expo`, `deadzone`, `logarithmic` settings in the config. Config parameter is required.
+*   **`normToNumber(value: number, config?: NumerickConfig): number`**
+    Converts a normalized value (typically 0-1) to a number based on `min`, `max`, `origin`, `expo`, `deadzone`, `logarithmic` settings in the config.
 *   **`numberToNorm(value: number, config?: NumerickConfig): number`**
     Converts a number to its normalized form (typically 0-1) based on `min`, `max`, `origin`, `expo`, `deadzone`, `logarithmic` settings in the config.
 *   **`numberToNumber(value: number, config?: NumerickConfig): number`**
@@ -412,7 +412,7 @@ normToNumber(0, controlRange) == 1000;
 *   **`parseValue(value: unknown, config?: NumerickConfig): ParseResult`**
      Parses a string, number, or boolean into a detailed result object: `{ prefix: string, value: number, unit: string, metric: string, remainder: string, error?: string }`. Handles various input types robustly.
 *   **`checkConfig(config: NumerickConfig): { key: string, type: 'warning' | 'error', message: string }[]`**
-    Validates a configuration object and returns an array of errors or warnings. Checks for valid radix values, charset compatibility, metric scale ordering, and other configuration constraints.
+    Validates a configuration object and returns an array of errors or warnings. Checks for valid radix values, charset compatibility, metric scale ordering, negative sizes and tolerances, invalid denominators, identical signs, unknown option names (likely typos), and other configuration constraints.
 
 ## Metric Scales
 
@@ -545,7 +545,7 @@ Configuration options can be passed to most functions to control parsing and for
 *   `pointString: string = '.'`
     The character(s) to use as the decimal point during formatting and parsing (unless `pointUnit` overrides). Parsing accepts a leading point: `.5` → `0.5`.
 *   `pointUnit: MatchUnit = false` (Default)
-     Allows using a unit character (like `k` or `m`) directly after the whole number part, acting as both a decimal point and a unit/multiplier indicator during parsing (e.g., `1k2` parses as `1200` if `k` is a known unit/multiplier). When formatting, if `unit` is set and this is true, the unit may replace the `pointString`.
+     Allows using a unit character (like `k` or `m`) directly after the whole number part, acting as both a decimal point and a unit/multiplier indicator during parsing (e.g., `1k2` parses as `1200` if `k` is a known unit/multiplier). When formatting with `metric`, the prefix replaces the point (`4700` → `4k7`, `4000` → `4k`); otherwise, if `unit` is set, the unit does (`3.3` → `3V3`).
 
 ## Fractions
 

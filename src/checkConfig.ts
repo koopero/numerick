@@ -1,20 +1,46 @@
-import { NumerickConfig } from "./types"
+import { ConfigIssue, NumerickConfig } from "./types"
 import { Config } from "./config"
-import { isRealNumber, charsetStandard, isArray } from "./math"
+import { isRealNumber, charsetStandard, charsetChars } from "./math"
 
+// Every documented option, for spotting typos
+const knownKeys = [
+  "min", "max", "origin", "step", "quant", "clamp", "bias", "logarithmic",
+  "deadzone", "expo", "length", "digits", "prefix", "radix", "radixPrefix",
+  "precision", "precisionMax", "padStart", "padZero", "padString", "zeroString",
+  "signZero", "nanString", "infinityString", "nanValue", "scientific",
+  "scientificString", "scientificMin", "scientificMax", "metric", "metricFudge",
+  "metricScale", "metricMin", "metricMax", "metricPad", "unit", "separator",
+  "negative", "positive", "pointString", "pointUnit", "separators",
+  "separateDigits", "charset", "fractions", "fractionDenominators",
+  "fractionTolerance", "fractionMixed", "fractionImproper", "fractionSeparator",
+]
 
-export function checkConfig(config: NumerickConfig) {
-  const result = []
+export function checkConfig(config: NumerickConfig): ConfigIssue[] {
+  const result: ConfigIssue[] = []
 
-  function addError(key, message) {
-    const type = "error"
-    result.push({ key, type, message })
+  function addError(key: string, message: string) {
+    result.push({ key, type: "error", message })
   }
 
-  function addWarning(key, message) {
-    const type = "warning"
-    result.push({ key, type, message })
+  function addWarning(key: string, message: string) {
+    result.push({ key, type: "warning", message })
   }
+
+  for (const key of Object.keys(config)) {
+    if (knownKeys.indexOf(key) == -1) addWarning(key, "Unknown option")
+  }
+
+  const nonNegative = ["precision", "precisionMax", "length", "step", "quant", "deadzone", "fractionTolerance"] as const
+  for (const key of nonNegative) {
+    const value = config[key]
+    if (value !== undefined && !(isRealNumber(value) && value >= 0)) addError(key, "Must be a number >= 0")
+  }
+
+  if (config.negative !== undefined && config.negative === config.positive)
+    addError("positive", "Same as negative")
+
+  if (config.fractionDenominators && config.fractionDenominators.some((d) => !(isRealNumber(d) && d > 0 && Number.isInteger(d))))
+    addError("fractionDenominators", "Must be positive integers")
 
   const {
     min = Config.min,
@@ -29,7 +55,7 @@ export function checkConfig(config: NumerickConfig) {
     logarithmic = Config.logarithmic,
   } = config
 
-  let { charset } = config
+  const { charset } = config
 
   if (!isRealNumber(min)) addError("min", "Invalid value")
   if (!isRealNumber(max)) addError("max", "Invalid value")
@@ -44,24 +70,14 @@ export function checkConfig(config: NumerickConfig) {
   if (origin < Math.min(min, max) || origin > Math.max(min, max))
     addWarning("origin", "Outside min-max range")
 
+  // Count by code point, so emoji are one character each
+  const chars = charsetChars(charset || charsetStandard)
   if (charset) {
-    if (charset.length < radix) addError("charset", "Length is less than radix")
-
-    for (let index = 0; index < charset.length; index++) {
-      if (charset.indexOf(charset[index], index + 1) != -1) {
-        addError("charset", "Duplicate entries")
-        break
-      }
-    }
-  } else {
-    charset = charsetStandard
+    if (chars.length < radix) addError("charset", "Length is less than radix")
+    if (new Set(chars).size != chars.length) addError("charset", "Duplicate entries")
   }
 
-  if (!isArray(charset)) charset = (charset as string).split("")
-
-  charset = charset.slice(0, radix)
-
-  if (scientific && charset.indexOf(scientificString) != -1)
+  if (scientific && chars.slice(0, radix).indexOf(scientificString) != -1)
     addError("scientificString", "is included in charset")
 
   if (metric) {

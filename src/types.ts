@@ -71,6 +71,12 @@ export interface FractionResult {
   denominator: number
 }
 
+export interface ConfigIssue {
+  key: string
+  type: "error" | "warning"
+  message: string
+}
+
 export interface ParseResult {
   prefix: string
   value: number

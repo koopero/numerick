@@ -124,7 +124,7 @@ export function numberToNumber(value: number, config: NumerickConfig = {}) {
 
 
 
-export function normToNumber(value: number, config: NumerickConfig) {
+export function normToNumber(value: number, config: NumerickConfig = {}) {
   const {
     min = Config.min,
     max = Config.max,

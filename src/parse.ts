@@ -111,9 +111,11 @@ export function parseNumberRegex(config: NumerickConfig = {}) {
 
   const digit = `(?:${[alternation([...digits, ...seps.chars]), ...seps.patterns].filter(Boolean).join("|")})`
 
+  // The exponent marker is case-insensitive ("1E3"), unless either case is a digit
+  const scientificCases = [scientificString, scientificString.toLowerCase(), scientificString.toUpperCase()]
   const scientificReg =
-    scientific && digits.indexOf(scientificString) == -1
-      ? `(?<exponent>${regexEscape(scientificString)}[\\-\\+]?\\d+)?`
+    scientific && scientificCases.every( (c) => digits.indexOf(c) == -1 )
+      ? `(?<exponent>(?:${alternation(scientificCases.filter( (c, i, all) => all.indexOf(c) == i ))})[\\-\\+]?\\d+)?`
       : ""
 
 
@@ -169,6 +171,33 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
   const paddingReg = new RegExp(`^[\\s${regexEscape(padString)}]+`)
   str = str.replace(paddingReg, "")
 
+  // Parsing is lenient: besides the configured signs, accept "+" and, when
+  // the negative sign is "-", the Unicode minus sign (U+2212)
+  const negatives = [ negative, negative === "-" ? "\u2212" : "" ].filter( Boolean )
+  const positives = [ positive, "+" ].filter( (s) => s && negatives.indexOf(s) == -1 )
+
+  const readSigns = () => {
+    let sign = 1
+    while ( true ) {
+      const neg = negatives.find( (s) => str.startsWith(s) )
+      if ( neg ) {
+        sign = -sign
+        str = str.substring(neg.length)
+        continue
+      }
+      const pos = positives.find( (s) => str.startsWith(s) )
+      if ( pos ) {
+        str = str.substring(pos.length)
+        continue
+      }
+      break
+    }
+    return sign
+  }
+
+  let sign = readSigns()
+  str = str.replace(paddingReg, "")
+
   // Replace prefix
   if ( isRegex( prefixConfig ) ) {
     const match = ( prefixConfig as RegExp ).exec(str)
@@ -192,26 +221,8 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
 
   str = str.replace(paddingReg, "")
 
-  // Parsing is lenient: besides the configured signs, accept "+" and, when
-  // the negative sign is "-", the Unicode minus sign (U+2212)
-  const negatives = [ negative, negative === "-" ? "\u2212" : "" ].filter( Boolean )
-  const positives = [ positive, "+" ].filter( (s) => s && negatives.indexOf(s) == -1 )
-
-  let sign = 1
-  while ( true ) {
-    const neg = negatives.find( (s) => str.startsWith(s) )
-    if ( neg ) {
-      sign = -sign
-      str = str.substring(neg.length)
-      continue
-    }
-    const pos = positives.find( (s) => str.startsWith(s) )
-    if ( pos ) {
-      str = str.substring(pos.length)
-      continue
-    }
-    break
-  }
+  // A sign may come before or after the prefix: "-$5", "$-5"
+  sign *= readSigns()
 
 
   // Replace radixPrefix
