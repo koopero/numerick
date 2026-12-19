@@ -61,7 +61,7 @@ export function checkConfig(config: NumerickConfig) {
 
   charset = charset.slice(0, radix)
 
-  if (scientific && charset.indexOf(scientificString))
+  if (scientific && charset.indexOf(scientificString) != -1)
     addError("scientificString", "is included in charset")
 
   if (metric) {

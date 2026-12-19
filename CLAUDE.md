@@ -29,9 +29,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **`src/normal.ts`** - Normalization functions (`normToNumber`, `numberToNorm`) for mapping values to 0-1 range
 - **`src/parse.ts`** - Low-level parsing utilities, including `parseValue`
 - **`src/format.ts`** - Number formatting utilities, including `numberFormat` for detailed formatting
+- **`src/fraction.ts`** - Fraction parsing, formatting and quantization (mixed, proper, improper fractions)
 - **`src/math.ts`** - Mathematical utilities and helpers
 - **`src/metric.ts`** - Metric prefix handling (k, M, G, Ki, Mi, Gi, etc.)
-- **`src/units.ts`** - Unit parsing and matching utilities
 - **`src/checkConfig.ts`** - Configuration validation
 
 ### Key Design Patterns

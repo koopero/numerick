@@ -3,7 +3,7 @@ import { Config, pointUnitEnable } from "./config"
 import { isArray, pow, charsetStandard, applyCharset, regexEscape } from "./math"
 import { MatchCharacter, MatchUnit } from "./types"
 import { ScaleParse } from "./metric"
-import { parseFraction, fractionToNumber } from "./fraction"
+import { parseFractionMatch, fractionToNumber } from "./fraction"
 
 import { isRegex, isString } from "./math"
 
@@ -115,8 +115,7 @@ export function parseNumberRegex(config: NumerickConfig = {}) {
   // when fractions are disabled (but allow numerical mischief when enabled!)
   let negativeLookahead = ""
   if (!fractions && radix === 10) {
-    const escapedFractionSeparator = fractionSeparator.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    negativeLookahead = `(?!\\s*${escapedFractionSeparator}\\s*[0-9])`
+    negativeLookahead = `(?!\\s*${regexEscape(fractionSeparator)}\\s*[0-9])`
   }
   
   const source = `^(${digit}+)((${pointReg})(${digit}*)?)?${scientificReg}${negativeLookahead}\\s*(${metricReg}${unitReg}|${unitReg})?`
@@ -152,7 +151,7 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
   // const remainder = ""
   let prefix = ""
 
-  const paddingReg = new RegExp(`^[\\s*(${regexEscape(padString)})]+`)
+  const paddingReg = new RegExp(`^[\\s${regexEscape(padString)}]+`)
   str = str.replace(paddingReg, "")
 
   // Replace prefix
@@ -212,42 +211,24 @@ export function parseString(str: string, config: NumerickConfig = {}): ParseResu
 
   // Try fraction parsing first if enabled (works with any radix for delicious numerical mischief)
   if (fractions) {
-    const fractionResult = parseFraction(str, config)
-    if (fractionResult) {
-      const fractionValue = fractionToNumber(fractionResult)
-      if (!isNaN(fractionValue)) {
-        // For advanced fraction parsing, we need to reconstruct what was consumed
-        // This is a bit tricky since we need to handle mixed fractions and radix prefixes
-        const { fractionSeparator = Config.fractionSeparator, fractionMixed = Config.fractionMixed } = config
-        const separator = fractionSeparator.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-        
-        // Try to find fraction patterns that work with radix prefixes
-        let fractionMatch = null
-        
-        if (fractionMixed) {
-          // Look for mixed fractions like "0xF 1/0b11" or "1 1/2"
-          const mixedRegex = new RegExp(`^\\s*(.+?)\\s+(.+?)\\s*${separator}\\s*(.+?)\\s*(?=\\s|$)`)
-          fractionMatch = str.match(mixedRegex)
-        }
-        
-        if (!fractionMatch) {
-          // Look for simple fractions like "0xF/0b11" or "1/2"
-          const simpleRegex = new RegExp(`^\\s*(.+?)\\s*${separator}\\s*(.+?)\\s*(?=\\s|$)`)
-          fractionMatch = str.match(simpleRegex)
-        }
-        
-        if (fractionMatch) {
-          str = str.substring(fractionMatch[0].length)
-          value = fractionValue
-          
-          // Continue parsing the remaining string for units
-          str = str.trim()
-          if (str) {
-            const unitMatch = str.match(/^([a-zA-Z][a-zA-Z0-9°]*)/)
-            if (unitMatch) {
-              unit = unitMatch[1]
-              str = str.substring(unitMatch[0].length)
-            }
+    // Each component is parsed with the master parser (without NaN replacement)
+    // so radix prefixes, charsets and separators work inside fraction components
+    const parsePart = ( part: string ) => parseString( part, { ...config, nanValue: NaN } ).value
+
+    const fractionMatch = parseFractionMatch( str, config, parsePart )
+    if ( fractionMatch ) {
+      const fractionValue = fractionToNumber( fractionMatch.result )
+      if ( !isNaN( fractionValue ) ) {
+        str = str.substring( fractionMatch.match[0].length )
+        value = fractionValue
+
+        // Continue parsing the remaining string for units
+        str = str.trim()
+        if (str) {
+          const unitMatch = str.match(/^([a-zA-Z][a-zA-Z0-9°]*)/)
+          if (unitMatch) {
+            unit = unitMatch[1]
+            str = str.substring(unitMatch[0].length)
           }
         }
       }

@@ -1,5 +1,20 @@
 import { NumerickConfig, FractionResult } from "./types"
 import { Config } from "./config"
+import { regexEscape } from "./math"
+
+/**
+ * Parses a single component of a fraction (whole, numerator or denominator).
+ * Callers can inject a richer parser (e.g. the master string parser) to support
+ * radix prefixes, custom charsets, etc. The default only handles plain decimals.
+ */
+export type FractionPartParser = (str: string) => number
+
+const defaultParsePart: FractionPartParser = (str) => parseFloat(str)
+
+export interface FractionMatch {
+  result: FractionResult
+  match: RegExpMatchArray
+}
 
 /**
  * Quantizes a decimal number to the nearest fraction based on allowed denominators
@@ -120,55 +135,61 @@ export function formatFraction(fraction: FractionResult, config: NumerickConfig 
 }
 
 /**
- * Parses a fraction string into a FractionResult using the master number parser
+ * Finds and parses a fraction at the start of a string, returning both the
+ * parsed result and the regex match (so callers know how much was consumed).
+ * Parts are parsed with the provided parser, which defaults to parseFloat.
  */
-export function parseFraction(str: string, config: NumerickConfig = {}): FractionResult | null {
+export function parseFractionMatch(
+  str: string,
+  config: NumerickConfig = {},
+  parsePart: FractionPartParser = defaultParsePart
+): FractionMatch | null {
   const {
     fractionSeparator = Config.fractionSeparator,
     fractionMixed = Config.fractionMixed,
   } = config
 
-  const separator = fractionSeparator.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') // Escape regex chars
-  
-  // Import parseValue here to avoid circular dependency
-  const { parseValue } = require('./parse')
+  const separator = regexEscape(fractionSeparator)
 
   // Try mixed fraction first: "1 1/2" or "0xF 1/0B11"
   if (fractionMixed) {
-    const mixedRegex = new RegExp(`^\\s*(.+?)\\s+(.+?)\\s*${separator}\\s*(.+?)\\s*(?=\\s|$)`)
-    const mixedMatch = str.match(mixedRegex)
-    
+    const mixedMatch = str.match(new RegExp(`^\\s*(.+?)\\s+(.+?)\\s*${separator}\\s*(.+?)\\s*(?=\\s|$)`))
+
     if (mixedMatch) {
-      const wholeResult = parseValue(mixedMatch[1].trim(), config)
-      const numeratorResult = parseValue(mixedMatch[2].trim(), config)
-      const denominatorResult = parseValue(mixedMatch[3].trim(), config)
-      
-      if (denominatorResult.value !== 0 && !isNaN(wholeResult.value) && !isNaN(numeratorResult.value) && !isNaN(denominatorResult.value)) {
-        return { 
-          whole: wholeResult.value, 
-          numerator: numeratorResult.value, 
-          denominator: denominatorResult.value 
-        }
+      const whole = parsePart(mixedMatch[1].trim())
+      const numerator = parsePart(mixedMatch[2].trim())
+      const denominator = parsePart(mixedMatch[3].trim())
+
+      if (denominator !== 0 && !isNaN(whole) && !isNaN(numerator) && !isNaN(denominator)) {
+        return { result: { whole, numerator, denominator }, match: mixedMatch }
       }
     }
   }
 
   // Try simple fraction: "1/2" or "0xF/0B11"
-  const fractionRegex = new RegExp(`^\\s*(.+?)\\s*${separator}\\s*(.+?)\\s*$`)
-  const fractionMatch = str.match(fractionRegex)
-  
+  const fractionMatch = str.match(new RegExp(`^\\s*(.+?)\\s*${separator}\\s*(.+?)\\s*(?=\\s|$)`))
+
   if (fractionMatch) {
-    const numeratorResult = parseValue(fractionMatch[1].trim(), config)
-    const denominatorResult = parseValue(fractionMatch[2].trim(), config)
-    
-    if (denominatorResult.value !== 0 && !isNaN(numeratorResult.value) && !isNaN(denominatorResult.value)) {
-      return { 
-        whole: 0, 
-        numerator: numeratorResult.value, 
-        denominator: denominatorResult.value 
-      }
+    const numerator = parsePart(fractionMatch[1].trim())
+    const denominator = parsePart(fractionMatch[2].trim())
+
+    if (denominator !== 0 && !isNaN(numerator) && !isNaN(denominator)) {
+      return { result: { whole: 0, numerator, denominator }, match: fractionMatch }
     }
   }
 
   return null
+}
+
+/**
+ * Parses a fraction string into a FractionResult, or null if it isn't a fraction.
+ * Uses parseFloat for individual components unless a richer parser is provided.
+ */
+export function parseFraction(
+  str: string,
+  config: NumerickConfig = {},
+  parsePart: FractionPartParser = defaultParsePart
+): FractionResult | null {
+  const match = parseFractionMatch(str, config, parsePart)
+  return match ? match.result : null
 }

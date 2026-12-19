@@ -69,7 +69,8 @@ export function numberFormat(num: number, config: NumerickConfig = {}) {
 
   // Try fraction formatting if enabled (works with any radix for delicious numerical mischief)
   if (fractions && !isNaN(num) && isFinite(num)) {
-    const fractionResult = quantizeToFraction(num, config)
+    // The sign is rendered separately via resultSign, so quantize the magnitude
+    const fractionResult = quantizeToFraction(Math.abs(num), config)
     if (fractionResult) {
       // For non-decimal radix, skip fraction formatting for whole numbers to allow radix formatting
       const isWholeNumber = fractionResult.numerator === 0 || fractionResult.denominator === 1
